@@ -1,8 +1,5 @@
-local migration = require("__flib__.migration")
-
 local constants = require("constants")
 
-local migrations = require("scripts.migrations")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
 local sensors = require("scripts.sensors")
@@ -24,11 +21,18 @@ script.on_init(function()
 end)
 
 script.on_configuration_changed(function(e)
-  if migration.on_config_changed(e, migrations) then
-    storage.research_progress_samples = {}
-    for i, player in pairs(game.players) do
-      player_data.refresh(player, storage.players[i])
-    end
+  local old_version = e.mod_changes and e.mod_changes[script.mod_name] and e.mod_changes[script.mod_name].old_version
+  if not old_version then
+    return
+  end
+
+  if helpers.compare_versions(old_version, "1.1.0") < 0 then
+    storage.research_progress_strings = {}
+  end
+
+  storage.research_progress_samples = {}
+  for i, player in pairs(game.players) do
+    player_data.refresh(player, storage.players[i])
   end
 end)
 
