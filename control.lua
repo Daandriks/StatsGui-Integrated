@@ -68,11 +68,11 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
     local player = game.get_player(e.player_index)
     local player_table = storage.players[e.player_index]
     if
-      e.setting == "statsgui-single-line"
+      e.setting == "statsgui-position"
+      or e.setting == "statsgui-layout"
       or e.setting == "statsgui-adjust-for-fps-ups"
-      or e.setting == "statsgui-adjust-for-clock"
     then
-      -- recreate the GUI to change the frame direction and/or padding
+      -- recreate the GUI to change its position and/or layout
       player_data.refresh(player, player_table)
     else
       player_data.update_settings(player, player_table)
@@ -109,7 +109,7 @@ script.on_event(
     if not player_table then
       return
     end
-    player_table.stats_window.visible = player.controller_type ~= defines.controllers.cutscene
+    stats_gui.update(player, player_table)
   end
 )
 

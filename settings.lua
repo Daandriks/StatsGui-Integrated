@@ -2,22 +2,24 @@ local constants = require("constants")
 
 data:extend({
   {
-    type = "bool-setting",
-    name = "statsgui-single-line",
+    type = "string-setting",
+    name = "statsgui-position",
     setting_type = "runtime-per-user",
-    default_value = true,
+    default_value = "left",
+    allowed_values = { "left", "right" },
     order = "aa",
   },
   {
-    type = "bool-setting",
-    name = "statsgui-adjust-for-fps-ups",
+    type = "string-setting",
+    name = "statsgui-layout",
     setting_type = "runtime-per-user",
-    default_value = false,
+    default_value = "horizontal",
+    allowed_values = { "horizontal", "vertical" },
     order = "ab",
   },
   {
     type = "bool-setting",
-    name = "statsgui-adjust-for-clock",
+    name = "statsgui-adjust-for-fps-ups",
     setting_type = "runtime-per-user",
     default_value = false,
     order = "ac",
