@@ -41,8 +41,9 @@ end
 --- Adds the outermost element, which stays in place for as long as the settings do not change.
 local function add_window(player, settings)
   if settings.position == "right" then
-    -- There is no native anchor next to the minimap, so use a flow that spans the screen up to the side panel
-    local window = player.gui.screen.add({ type = "flow", direction = "horizontal", ignored_by_interaction = true })
+    -- There is no native anchor next to the minimap, so use a flow that spans the screen up to the side panel.
+    -- The empty part of a flow does not block the mouse.
+    local window = player.gui.screen.add({ type = "flow", direction = "horizontal" })
     window.style.horizontal_align = "right"
     return window
   end
