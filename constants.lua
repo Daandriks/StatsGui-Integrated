@@ -25,7 +25,9 @@ constants.cell_height = 40
 -- Unscaled dimensions of the vanilla interface, used when the position is set to right
 -- Width of the panel with the minimap: `8 + right_menu_width + 8` in core/prototypes/style.lua
 constants.side_panel_width = 256
-constants.fps_ups_height = 40
+-- The FPS/UPS indicator and the clock are lines of text below each other
+constants.indicator_margin = 20
+constants.indicator_line_height = 20
 constants.remote_view_top = 40
 constants.remote_view_border = 12
 

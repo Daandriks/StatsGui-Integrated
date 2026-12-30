@@ -16,6 +16,7 @@ script.on_init(function()
   storage.research_progress_strings = {}
   for i, player in pairs(game.players) do
     player_data.init(i)
+    player_data.migrate_single_line(player)
     player_data.refresh(player, storage.players[i])
   end
 end)
@@ -71,6 +72,7 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
       e.setting == "statsgui-position"
       or e.setting == "statsgui-layout"
       or e.setting == "statsgui-adjust-for-fps-ups"
+      or e.setting == "statsgui-adjust-for-clock"
     then
       -- recreate the GUI to change its position and/or layout
       player_data.refresh(player, player_table)

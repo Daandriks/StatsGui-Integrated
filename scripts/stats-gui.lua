@@ -102,7 +102,8 @@ end
 --- @param player LuaPlayer
 local function update_location(player, player_table)
   local scale = player.display_scale
-  local top = player_table.settings.adjust_for_ups and constants.fps_ups_height or 0
+  local lines = (player_table.settings.adjust_for_ups and 1 or 0) + (player_table.settings.adjust_for_clock and 1 or 0)
+  local top = lines > 0 and constants.indicator_margin + lines * constants.indicator_line_height or 0
   local right = constants.side_panel_width
   if player.controller_type == defines.controllers.remote then
     top = constants.remote_view_top

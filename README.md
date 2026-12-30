@@ -22,6 +22,7 @@ All settings are per player.
 - **Position**: `Left` (default) puts the stats at the top left, together with the buttons of other mods. `Right` puts them at the top right, next to the minimap.
 - **Layout**: `Horizontal` (default) or `Vertical`.
 - **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used when the position is set to right, off by default.
+- **Adjust for clock**: the same for Factorio's clock.
 - **Show playtime in days**
 
 ## Why are FPS and UPS not included?

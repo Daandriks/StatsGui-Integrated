@@ -26,10 +26,25 @@ data:extend({
   },
   {
     type = "bool-setting",
-    name = "statsgui-show-playtime-in-days",
+    name = "statsgui-adjust-for-clock",
     setting_type = "runtime-per-user",
     default_value = false,
     order = "ad",
+  },
+  {
+    type = "bool-setting",
+    name = "statsgui-show-playtime-in-days",
+    setting_type = "runtime-per-user",
+    default_value = false,
+    order = "ae",
+  },
+  -- Setting of the original mod, only kept to carry its value over to the layout setting
+  {
+    type = "bool-setting",
+    name = "statsgui-single-line",
+    setting_type = "runtime-per-user",
+    default_value = true,
+    hidden = true,
   },
 })
 
