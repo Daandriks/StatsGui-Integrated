@@ -9,9 +9,9 @@ This is a fork of [Stats GUI](https://codeberg.org/raiguard/StatsGui) by raiguar
 Each of these can be turned on or off per player:
 
 - Estimated remaining research time
-- Position
+- Position (off by default)
 - Evolution
-- Nearby pollution
+- Nearby pollution (off by default)
 - Playtime
 - Time of day and day number
 

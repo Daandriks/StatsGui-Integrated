@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.0
-Date: ????
+Date: 2026-12-30
   Info:
     - First version of Stats GUI Integrated, a fork of Stats GUI 1.7.0 by raiguard. The history of the original mod is in changelog-original.txt in the repository.
   Changes:
