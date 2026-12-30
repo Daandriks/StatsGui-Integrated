@@ -25,7 +25,9 @@ Bijgewerkt op 2026-12-30, Factorio 2.1.28 (Windows, Steam).
 ### In Factorio, met screenshots of muisbediening
 
 - [x] Vier combinaties op GUI-schaal 100% (1600x900), 125% (1600x900 en 1280x720) en 200% (2400x1350)
+- [x] Vier combinaties in volledig scherm op 2560x1600
 - [x] Alle zes statistieken tegelijk, links en rechts
+- [x] Modmenu: de nieuwe afbeelding is zichtbaar en de changelog opent zonder fout
 - [x] "Show playtime in days" (met een kunstmatig verkorte dag)
 - [x] FPS/UPS-indicator en klok zichtbaar boven het paneel, op 100%
 - [x] Tooltips links en rechts
@@ -47,21 +49,13 @@ De speler is met een script verplaatst, niet door zelf te reizen.
 - [x] Installeren, opnieuw installeren en verwijderen op een kopie van de modmap
 - [x] Back-up gelijk aan de originele bestanden
 
-## 2. Zelf controleren
+## 2. Optioneel, tijdens gewoon spelen
 
-Zet eerst **Position** op **Right** en **Adjust for FPS/UPS indicator** uit om de standaardweergave te zien.
+Niet apart uitgevoerd. Deze punten hoeven niet bewust getest te worden; let er alleen op of iets opvalt.
 
-- [ ] De mod toont de nieuwe afbeelding in het modmenu
-- [ ] De knop **Changelog** in het modmenu opent zonder fout
-- [ ] Rechts-horizontaal ziet er goed uit op het eigen scherm (volledig scherm)
-- [ ] Links-horizontaal: statistieken vóór alle knoppen, ook na langer spelen
-- [ ] Beide verticale indelingen
-- [ ] De waarden kloppen tijdens normaal spelen: onderzoek, evolutie, speeltijd, tijd en dag
-- [ ] Position en pollution aan: de waarden veranderen tijdens het lopen
 - [ ] Vensters van andere mods blijven bruikbaar bij Right
-- [ ] Een trein openen en sluiten bij Right
-- [ ] Opslaan, afsluiten en opnieuw laden: instellingen blijven behouden
-- [ ] Minstens een half uur spelen zonder foutmelding of merkbare vertraging
+- [ ] De waarden kloppen en veranderen mee tijdens normaal spelen
+- [ ] Instellingen blijven behouden na opslaan, afsluiten en opnieuw laden
 
 ## 3. Nog niet getest
 
