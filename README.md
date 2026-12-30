@@ -19,17 +19,20 @@ Each of these can be turned on or off per player:
 
 All settings are per player.
 
-- **Position**: `Left` (default) puts the stats at the top left, together with the buttons of other mods. `Right` puts them at the top right, next to the minimap.
+- **Position**: `Right` (default) puts the stats at the top right, next to the minimap. `Left` puts them at the top left, in front of the buttons of other mods.
 - **Layout**: `Horizontal` (default) or `Vertical`.
 - **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used when the position is set to right, off by default.
-- **Adjust for clock**: the same for Factorio's clock.
+- **Adjust for clock**: the same for Factorio's clock, off by default.
 - **Show playtime in days**
 
 ## Why are FPS and UPS not included?
 
 This is a deliberate choice. Factorio's modding API has no supported way to read the FPS or UPS, and this mod does not show estimates or rely on undocumented behaviour.
 
-You can keep using Factorio's own indicator: press F4 and enable `show-fps`. With the position set to right, the stats cover that indicator by default. Turn on "Adjust for FPS/UPS indicator" to keep it visible.
+Factorio's own FPS/UPS indicator is not part of this mod, and this mod never changes it. With the position set to right, the stats cover it by default. You can choose:
+
+- **Hide it** for a calmer interface: press F4 to open Factorio's debug settings, uncheck `show-fps` on the `Always` tab, and press F4 again to close them.
+- **Keep it visible**: turn on "Adjust for FPS/UPS indicator" in the settings of this mod.
 
 ## Compatibility
 
