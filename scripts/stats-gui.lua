@@ -57,6 +57,14 @@ local function add_window(player, settings)
   return mod_gui.get_frame_flow(player).add({ type = "flow", direction = "horizontal" })
 end
 
+--- Keeps the stats in front of the buttons of other mods, without changing the order of those buttons.
+local function move_to_front(window)
+  local parent = window.parent
+  for i = window.get_index_in_parent(), 2, -1 do
+    parent.swap_children(i, i - 1)
+  end
+end
+
 local function add_horizontal(window, settings, rows)
   local parent = window
   if settings.position == "right" then
@@ -175,6 +183,10 @@ function stats_gui.update(player, player_table)
 
   for i, row in pairs(rows) do
     player_table.labels[i].caption = row.value
+  end
+
+  if settings.position == "left" and settings.layout == "horizontal" then
+    move_to_front(window)
   end
 
   if settings.position == "right" then
