@@ -34,6 +34,14 @@ Bijgewerkt op 2026-12-30, Factorio 2.1.28 (Windows, Steam).
 - [x] Overstap van de originele mod met "Single line" uit: wordt Vertical en blijft dat na opnieuw laden
 - [x] Kopie van een bestaande save met alle eigen mods (600 ticks, zonder beeld)
 
+### Space Age, in een losse testwereld
+
+De speler is met een script verplaatst, niet door zelf te reizen.
+
+- [x] Nauvis, Vulcanus, Fulgora, Gleba en Aquilo: paneel staat goed, de evolutie wordt per planeet getoond
+- [x] Ruimteplatform, via Remote view en aan boord
+- [x] Terug naar Nauvis
+
 ### Installatiescript
 
 - [x] Installeren, opnieuw installeren en verwijderen op een kopie van de modmap
@@ -52,7 +60,6 @@ Zet eerst **Position** op **Right** en **Adjust for FPS/UPS indicator** uit om d
 - [ ] Position en pollution aan: de waarden veranderen tijdens het lopen
 - [ ] Vensters van andere mods blijven bruikbaar bij Right
 - [ ] Een trein openen en sluiten bij Right
-- [ ] Naar een andere planeet of een ruimteplatform gaan (Space Age)
 - [ ] Opslaan, afsluiten en opnieuw laden: instellingen blijven behouden
 - [ ] Minstens een half uur spelen zonder foutmelding of merkbare vertraging
 
@@ -66,7 +73,7 @@ Zet eerst **Position** op **Right** en **Adjust for FPS/UPS indicator** uit om d
 ## 4. Bekende beperkingen
 
 - Het rechterpaneel kan boven een venster van een andere mod liggen dat al openstond.
-- Op een klein scherm kan het rechterpaneel een lange modbalk links raken.
+- Op een klein scherm kan het rechterpaneel een lange modbalk links raken. In Remote view is daar minder ruimte, omdat Factorio er een lijst met planeten naast zet.
 - Na het opnieuw opbouwen van de modbalk door een andere mod kan de volgorde maximaal een seconde afwijken.
 - Position, Layout en hun toelichting zijn alleen in het Engels beschikbaar.
 - De breedte van het minimappaneel staat vast in de mod. Controleer die na een grote Factorio-update.
