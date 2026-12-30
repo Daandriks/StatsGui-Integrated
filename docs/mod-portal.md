@@ -47,11 +47,9 @@ All settings are per player.
 - **Adjust for FPS/UPS indicator** and **Adjust for clock**: leave room for these Factorio indicators above the stats. Only used at the top right, off by default.
 - **Show playtime in days**
 
-## Why are FPS and UPS not included?
+## Factorio's FPS/UPS indicator
 
-This is a deliberate choice. Factorio's modding API has no supported way to read the FPS or UPS, and this mod does not show estimates or rely on undocumented behaviour.
-
-Factorio's own FPS/UPS indicator is not part of this mod, and this mod never changes it. At the top right, the stats cover it by default. You can choose:
+This mod never changes Factorio's own FPS/UPS indicator. At the top right, the stats cover it by default. You can choose:
 
 - **Hide it** for a calmer interface: press F4 to open Factorio's debug settings, uncheck `show-fps` on the `Always` tab, and press F4 again to close them.
 - **Keep it visible**: turn on "Adjust for FPS/UPS indicator" in the settings of this mod.
