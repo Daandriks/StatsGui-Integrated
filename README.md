@@ -1,13 +1,39 @@
-[![shield](https://img.shields.io/badge/Ko--fi-Donate%20-hotpink?logo=kofi&logoColor=white)](https://ko-fi.com/raiguard)
-[![shield](https://img.shields.io/badge/Crowdin-Translate-brightgreen)](https://crowdin.com/project/raiguards-factorio-mods)
-[![shield](https://img.shields.io/badge/dynamic/json?color=orange&label=Factorio&query=downloads_count&suffix=%20downloads&url=https%3A%2F%2Fmods.factorio.com%2Fapi%2Fmods%2FStatsGui)](https://mods.factorio.com/mod/StatsGui)
+# Stats GUI Integrated
 
-# Stats GUI
+A mod for Factorio 2.1 that shows various statistics in a panel that uses Factorio's own interface style.
 
-A mod for Factorio that displays various statistics near the FPS/UPS indicator.
+This is a fork of [Stats GUI](https://codeberg.org/raiguard/StatsGui) by raiguard. The statistics, their calculations and the translations come from the original mod. The two mods cannot be enabled at the same time.
 
-Download on the [mod portal](https://mods.factorio.com/mod/StatsGui).
+## Statistics
+
+Each of these can be turned on or off per player:
+
+- Estimated remaining research time
+- Position
+- Evolution
+- Nearby pollution
+- Playtime
+- Time of day and day number
+
+## Settings
+
+All settings are per player.
+
+- **Position**: `Left` (default) puts the stats at the top left, together with the buttons of other mods. `Right` puts them at the top right, next to the minimap.
+- **Layout**: `Horizontal` (default) or `Vertical`.
+- **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used when the position is set to right, off by default.
+- **Show playtime in days**
+
+## Why are FPS and UPS not included?
+
+This is a deliberate choice. Factorio's modding API has no supported way to read the FPS or UPS, and this mod does not show estimates or rely on undocumented behaviour.
+
+You can keep using Factorio's own indicator: press F4 and enable `show-fps`. With the position set to right, the stats cover that indicator by default. Turn on "Adjust for FPS/UPS indicator" to keep it visible.
 
 ## Compatibility
 
-Other mods can add custom sensors via the remote interface. Click [here](https://github.com/raiguard/Factorio-SmallMods/wiki/Stats-GUI-Remote-Interface-Documentation) to view the interface documentation.
+Other mods can add custom sensors via the same `StatsGui` remote interface as the original mod. See the [interface documentation](https://github.com/raiguard/Factorio-SmallMods/wiki/Stats-GUI-Remote-Interface-Documentation).
+
+## License
+
+[MIT](LICENSE), copyright (c) 2019 raiguard.

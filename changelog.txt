@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: ????
+  Info:
+    - First version of Stats GUI Integrated, a fork of Stats GUI 1.7.0 by raiguard. Older entries are from the original mod.
+  Changes:
+    - The stats are shown with icons in Factorio's own interface style, instead of as loose text.
+    - Added per-player settings for the position (left or right) and the layout (horizontal or vertical). These replace the "single line" setting.
+    - "Adjust for FPS/UPS indicator" is only used when the position is set to right.
+    - Removed the "adjust for clock" setting.
+  Bugfixes:
+    - Fixed that the stats reappeared during cutscenes.
+---------------------------------------------------------------------------------------------------
 Version: 1.7.0
 Date: 2026-10-06
   Changes:
