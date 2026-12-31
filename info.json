@@ -1,6 +1,6 @@
 {
   "name": "StatsGui-Integrated",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Stats GUI Integrated",
   "description": "Displays various statistics, such as evolution, playtime, and more, in a panel that uses Factorio's own interface style. Fork of Stats GUI by raiguard.",
   "author": "Daandriks",

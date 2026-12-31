@@ -1,9 +1,38 @@
 local constants = require("constants")
 
+local dashboard = require("scripts.dashboard")
+local electric_network = require("scripts.electric-network")
+local external_sensors = require("scripts.external-sensors")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
-local sensors = require("scripts.sensors")
-local stats_gui = require("scripts.stats-gui")
+local quick_settings = require("scripts.quick-settings")
+
+--- @param player_index uint
+--- @return LuaPlayer?
+--- @return table? player_table
+local function get_player(player_index)
+  local player = game.get_player(player_index)
+  local player_table = storage.players[player_index]
+  if player and player_table then
+    return player, player_table
+  end
+end
+
+--- @param player LuaPlayer
+local function refresh(player, player_table)
+  player_data.update_settings(player, player_table)
+  dashboard.update(player, player_table)
+  quick_settings.refresh(player, player_table)
+end
+
+--- @param e { player_index: uint }
+local function update_player(e)
+  local player, player_table = get_player(e.player_index)
+  if player then
+    dashboard.update(player, player_table)
+    quick_settings.update_network(player, player_table)
+  end
+end
 
 -- -----------------------------------------------------------------------------
 -- EVENT HANDLERS
@@ -11,29 +40,29 @@ local stats_gui = require("scripts.stats-gui")
 -- BOOTSTRAP
 
 script.on_init(function()
+  storage.main_networks = {}
   storage.players = {}
   storage.research_progress_samples = {}
   storage.research_progress_strings = {}
   for i, player in pairs(game.players) do
     player_data.init(i)
     player_data.migrate_single_line(player)
-    player_data.refresh(player, storage.players[i])
+    quick_settings.add_button(player)
+    refresh(player, storage.players[i])
   end
 end)
 
-script.on_configuration_changed(function(e)
-  local old_version = e.mod_changes and e.mod_changes[script.mod_name] and e.mod_changes[script.mod_name].old_version
-  if not old_version then
-    return
-  end
-
-  if helpers.compare_versions(old_version, "1.1.0") < 0 then
-    storage.research_progress_strings = {}
-  end
-
+script.on_configuration_changed(function()
+  storage.main_networks = storage.main_networks or {}
   storage.research_progress_samples = {}
   for i, player in pairs(game.players) do
-    player_data.refresh(player, storage.players[i])
+    local player_table = storage.players[i]
+    player_data.migrate_stats_window(player_table)
+    quick_settings.add_button(player)
+    quick_settings.close(player_table)
+    -- Rebuild the window, because the groups or the stats of other mods may have changed
+    dashboard.destroy(player_table)
+    refresh(player, player_table)
   end
 end)
 
@@ -42,43 +71,43 @@ end)
 script.on_event(defines.events.on_player_created, function(e)
   local player = game.get_player(e.player_index)
   player_data.init(e.player_index)
-  player_data.refresh(player, storage.players[e.player_index])
+  quick_settings.add_button(player)
+  refresh(player, storage.players[e.player_index])
 end)
 
 script.on_event(defines.events.on_player_removed, function(e)
   storage.players[e.player_index] = nil
 end)
 
-script.on_event(
-  { defines.events.on_player_display_resolution_changed, defines.events.on_player_display_scale_changed },
-  --- @param e EventData.on_player_display_resolution_changed|EventData.on_player_display_scale_changed
-  function(e)
-    local player = game.get_player(e.player_index)
-    if not player then
-      return
-    end
-    local player_table = storage.players[e.player_index]
-    stats_gui.update(player, player_table)
-  end
-)
+script.on_event({
+  defines.events.on_cutscene_cancelled,
+  defines.events.on_cutscene_finished,
+  defines.events.on_cutscene_started,
+  defines.events.on_player_changed_surface,
+  defines.events.on_player_controller_changed,
+  defines.events.on_player_display_resolution_changed,
+  defines.events.on_player_display_scale_changed,
+}, update_player)
+
+-- SURFACES AND FORCES
+
+script.on_event(defines.events.on_surface_deleted, function(e)
+  electric_network.on_surface_deleted(e.surface_index)
+end)
+
+script.on_event(defines.events.on_forces_merged, function(e)
+  storage.main_networks[e.source_index] = nil
+end)
 
 -- SETTINGS
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
-  if string.sub(e.setting, 1, 8) == "statsgui" then
-    local player = game.get_player(e.player_index)
-    local player_table = storage.players[e.player_index]
-    if
-      e.setting == "statsgui-position"
-      or e.setting == "statsgui-layout"
-      or e.setting == "statsgui-adjust-for-fps-ups"
-      or e.setting == "statsgui-adjust-for-clock"
-    then
-      -- recreate the GUI to change its position and/or layout
-      player_data.refresh(player, player_table)
-    else
-      player_data.update_settings(player, player_table)
-    end
+  if string.sub(e.setting, 1, 9) ~= "statsgui-" or not e.player_index then
+    return
+  end
+  local player, player_table = get_player(e.player_index)
+  if player then
+    refresh(player, player_table)
   end
 end)
 
@@ -91,61 +120,134 @@ script.on_nth_tick(60, function()
     preprocessor()
   end
   -- update GUIs
+  local cache, checked = {}, {}
   for _, player in pairs(game.connected_players) do
     local player_table = storage.players[player.index]
-    stats_gui.update(player, player_table)
+    local settings = player_table.settings
+    if settings.show_dashboard and settings.electric_network then
+      -- once per surface, and not for players who selected a network themselves
+      local force, surface = player.force, player.surface
+      local key = force.index .. "/" .. surface.index
+      if not checked[key] and not player_table.networks[surface.index] then
+        checked[key] = true
+        electric_network.check_main(force, surface)
+      end
+    end
+    -- another mod can rebuild the button bar
+    quick_settings.add_button(player)
+    dashboard.update(player, player_table, cache)
+    quick_settings.update_network(player, player_table)
   end
 end)
 
--- CONTROLLER
+-- GUI
 
-script.on_event(
-  { defines.events.on_cutscene_started, defines.events.on_cutscene_finished, defines.events.on_cutscene_cancelled },
-  --- @param e EventData.on_cutscene_started|EventData.on_cutscene_finished|EventData.on_cutscene_cancelled
-  function(e)
-    local player = game.get_player(e.player_index)
-    if not player then
-      return
-    end
-    local player_table = storage.players[e.player_index]
-    if not player_table then
-      return
-    end
-    stats_gui.update(player, player_table)
+script.on_event(defines.events.on_gui_location_changed, function(e)
+  local player, player_table = get_player(e.player_index)
+  if player and e.element == player_table.window then
+    dashboard.on_moved(player, player_table)
   end
-)
+end)
 
-script.on_event(defines.events.on_player_controller_changed, function(e)
-  local player = game.get_player(e.player_index)
+--- @type table<string, fun(player: LuaPlayer, player_table: table, element: LuaGuiElement)>
+local gui_actions = {
+  ["toggle"] = function(player, player_table)
+    player_table.selecting_network = nil
+    quick_settings.toggle(player, player_table)
+  end,
+  ["setting"] = function(player, _, element)
+    player.mod_settings[element.tags.setting] = { value = element.state }
+  end,
+  ["layout"] = function(player, _, element)
+    player.mod_settings["statsgui-layout"] = { value = element.switch_state == "left" and "horizontal" or "vertical" }
+  end,
+  ["reset-layout"] = function(player, player_table)
+    dashboard.reset_position(player_table)
+    player.mod_settings["statsgui-position"] = { value = "right" }
+    player.mod_settings["statsgui-layout"] = { value = "horizontal" }
+    refresh(player, player_table)
+  end,
+  ["automatic-network"] = function(player, player_table, element)
+    electric_network.set_automatic(player, player_table, element.state)
+    refresh(player, player_table)
+  end,
+  ["select-network"] = function(player, player_table)
+    quick_settings.close(player_table)
+    player_table.selecting_network = true
+    player.print({ "statsgui.select-network-hint" })
+  end,
+}
+
+local function on_gui_action(e, types)
+  local element = e.element
+  if element.get_mod() ~= script.mod_name or not types[element.type] then
+    return
+  end
+  local action = gui_actions[element.tags.statsgui]
+  local player, player_table = get_player(e.player_index)
+  if action and player then
+    action(player, player_table, element)
+  end
+end
+
+script.on_event(defines.events.on_gui_click, function(e)
+  on_gui_action(e, { button = true, ["sprite-button"] = true })
+end)
+
+script.on_event(defines.events.on_gui_checked_state_changed, function(e)
+  on_gui_action(e, { checkbox = true })
+end)
+
+script.on_event(defines.events.on_gui_switch_state_changed, function(e)
+  on_gui_action(e, { switch = true })
+end)
+
+--- Selects the network of the electric pole or space platform that the player opened after clicking "Select network".
+--- @param e EventData.on_gui_opened
+local function select_network(player, player_table, e)
+  local entity = e.gui_type == defines.gui_type.entity and e.entity
+  if entity and entity.type == "space-platform-hub" then
+    -- The network of a platform is opened from the hub
+    return
+  end
+  player_table.selecting_network = nil
+  if entity and entity.type == "electric-pole" then
+    electric_network.select_pole(player_table, entity)
+  elseif e.gui_type == defines.gui_type.global_electric_network then
+    electric_network.select_surface(player_table, player.surface.index)
+  else
+    return
+  end
+  player.opened = nil
+  dashboard.update(player, player_table)
+  quick_settings.open(player, player_table)
+end
+
+script.on_event(defines.events.on_gui_opened, function(e)
+  local player, player_table = get_player(e.player_index)
   if not player then
     return
   end
-  local player_table = storage.players[e.player_index]
-  if not player_table then
-    return
+  if player_table.selecting_network then
+    select_network(player, player_table, e)
   end
-  stats_gui.update(player, player_table)
+  if e.entity and e.entity.valid and e.entity.type == "locomotive" then
+    dashboard.update(player, player_table)
+  end
 end)
 
-script.on_event(
-  { defines.events.on_gui_opened, defines.events.on_gui_closed },
-  --- @param e EventData.on_gui_opened|EventData.on_gui_closed
-  function(e)
-    if e.gui_type ~= defines.gui_type.entity or e.entity.type ~= "locomotive" then
-      return
-    end
-
-    local player = game.get_player(e.player_index)
-    if not player then
-      return
-    end
-    local player_table = storage.players[e.player_index]
-    if not player_table then
-      return
-    end
-    stats_gui.update(player, player_table)
+script.on_event(defines.events.on_gui_closed, function(e)
+  local player, player_table = get_player(e.player_index)
+  if not player then
+    return
   end
-)
+  if e.element and e.element == player_table.quick_settings then
+    quick_settings.close(player_table)
+  end
+  if e.entity and e.entity.valid and e.entity.type == "locomotive" then
+    dashboard.update(player, player_table)
+  end
+end)
 
 -- -----------------------------------------------------------------------------
 -- REMOTE INTERFACE
@@ -159,7 +261,7 @@ remote.add_interface("StatsGui", {
   end,
   add_sensor = function(interface, func)
     -- create a dummy function that calls the specified remote interface and returns what it returns
-    sensors[#sensors + 1] = function(player)
+    external_sensors[#external_sensors + 1] = function(player)
       return remote.call(interface, func, player)
     end
   end,

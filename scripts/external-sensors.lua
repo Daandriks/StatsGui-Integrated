@@ -1,9 +1,3 @@
-local constants = require("constants")
-
-local sensors = {}
-
-for _, sensor_data in pairs(constants.builtin_sensors) do
-  sensors[#sensors + 1] = require("scripts.sensor." .. sensor_data.name)
-end
-
-return sensors
+--- Stats of other mods, added through the `StatsGui` remote interface. Shown at the end of the group with `external`.
+--- @type (fun(player: LuaPlayer): LocalisedString?)[]
+return {}

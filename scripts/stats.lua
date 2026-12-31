@@ -1,4 +1,4 @@
---- The value of every statistic in `groups.lua`, by name. Each function returns the value and whether that is a problem.
+--- The value of every statistic in `groups.lua`, by name. Each function returns the value and whether it is a problem.
 --- - Stats of a group with `electric_network` receive the flow of that network
 --- - Other stats receive the player, and are hidden when they return `nil`
 --- @type table<string, fun(source: any): LocalisedString?, boolean?>

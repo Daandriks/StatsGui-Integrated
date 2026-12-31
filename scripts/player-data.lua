@@ -1,12 +1,11 @@
 local player_data = {}
 
-local constants = require("constants")
-
-local stats_gui = require("scripts.stats-gui")
+local groups = require("groups")
 
 function player_data.init(player_index)
   storage.players[player_index] = {
     settings = {},
+    networks = {},
   }
 end
 
@@ -21,29 +20,49 @@ function player_data.migrate_single_line(player)
   end
 end
 
+--- Removes the panel of 1.0.0, which the dashboard replaces.
+function player_data.migrate_stats_window(player_table)
+  local window = player_table.stats_window
+  if window and window.valid then
+    local parent = window.parent
+    window.destroy()
+    -- Do not leave an empty mod-gui bar behind
+    if parent.name == "mod_gui_inner_frame" and #parent.children == 0 then
+      parent.parent.destroy()
+    end
+  end
+  player_table.stats_window = nil
+  player_table.visible_sensors = nil
+  player_table.networks = player_table.networks or {}
+end
+
 function player_data.update_settings(player, player_table)
   local mod_settings = player.mod_settings
   local settings = {
     adjust_for_clock = mod_settings["statsgui-adjust-for-clock"].value,
     adjust_for_ups = mod_settings["statsgui-adjust-for-fps-ups"].value,
     layout = mod_settings["statsgui-layout"].value,
+    lock_position = mod_settings["statsgui-lock-position"].value,
     position = mod_settings["statsgui-position"].value,
+    show_dashboard = mod_settings["statsgui-show-dashboard"].value,
+    show_group_headers = mod_settings["statsgui-show-group-headers"].value,
+    -- Whether a visible group needs an electric network
+    electric_network = false,
+    groups = {},
   }
 
-  for _, sensor_data in pairs(constants.builtin_sensors) do
-    local sensor_name = sensor_data.name
-    settings["show_" .. sensor_name] = mod_settings["statsgui-show-sensor-" .. sensor_name].value
+  for _, group in pairs(groups) do
+    local shown = mod_settings["statsgui-show-group-" .. group.name].value
+    settings.groups[group.name] = shown
+    if shown and group.electric_network then
+      settings.electric_network = true
+    end
+    for _, stat in pairs(group.stats) do
+      settings["show_" .. stat.name] = mod_settings["statsgui-show-sensor-" .. stat.name].value
+    end
   end
 
   player_table.settings = settings
-end
-
-function player_data.refresh(player, player_table)
-  stats_gui.destroy(player_table)
-
-  player_data.update_settings(player, player_table)
-
-  stats_gui.build(player, player_table)
 end
 
 return player_data

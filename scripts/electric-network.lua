@@ -2,7 +2,7 @@
 ---
 --- - Selected network: chosen by a player for one surface. Never replaced by the mod.
 ---   Stored in `player_table.networks[surface_index]`.
---- - Main network: chosen automatically, the network with the highest demand. Shared by the players of a force.
+--- - Main network: chosen automatically, the network with the highest consumption. Shared by the players of a force.
 ---   Stored in `storage.main_networks[force_index][surface_index]`.
 ---
 --- Searching all poles is expensive in large factories, so that is only done when there is no known network.
@@ -19,7 +19,8 @@ local constants = require("constants")
 
 --- @class MainNetwork: NetworkSelection
 --- @field id uint? Changes when the network is split or merged
---- @field demand double Highest demand of the last hours, see `update_demand`
+--- @field consumption double Highest consumption of the last hours, see `finish_check`
+--- @field challenger uint? Id of the larger network that was found by the previous check
 --- @field next_search uint
 --- @field next_check uint
 --- @field scan table?
@@ -47,39 +48,50 @@ local function resolve(selection)
   return sub_network and sub_network.valid and sub_network or nil
 end
 
---- The requested power. Unlike the production, this does not depend on the time of day or on a power outage.
+--- The power that machines receive, without charging accumulators.
+--- The requested power is not suitable: during an outage it rises to many times the normal value, because every machine
+--- wants to fill its buffer.
 --- @param sub_network LuaElectricSubNetwork
-local function get_demand(sub_network)
+--- @return double consumption
+--- @return double demand
+local function get_consumption(sub_network)
   local flow = sub_network.parent_network.flow_last_tick
-  return flow.primary_demand + flow.secondary_demand
+  local demand = flow.primary_demand + flow.secondary_demand
+  return math.min(demand, flow.maximum_production), demand
 end
 
 local function get_poles(force, surface, area)
   return surface.find_entities_filtered({ type = "electric-pole", force = force, area = area })
 end
 
---- Remembers the pole of the network with the highest demand.
+--- Remembers the pole of the network with the highest consumption. The demand only decides if nothing has power.
 local function add_poles(scan, poles)
   for _, pole in pairs(poles) do
     local id = pole.electric_network_id
     if id and not scan.seen[id] then
       scan.seen[id] = true
-      local demand = get_demand(pole.electric_network)
-      if not scan.demand or demand > scan.demand then
-        scan.demand = demand
+      local consumption, demand = get_consumption(pole.electric_network)
+      if
+        not scan.pole
+        or consumption > scan.consumption
+        or (consumption == scan.consumption and demand > scan.demand)
+      then
         scan.pole = pole
+        scan.consumption = consumption
+        scan.demand = demand
       end
     end
   end
 end
 
 --- @param main MainNetwork
-local function set_main(main, pole, demand)
+local function set_main(main, pole, consumption)
   main.pole = pole
   main.position = pole.position
   main.sub_network = nil
   main.id = nil
-  main.demand = demand
+  main.challenger = nil
+  main.consumption = consumption
 end
 
 --- @return LuaElectricSubNetwork?
@@ -92,7 +104,7 @@ local function get_main(force, surface)
   end
   local main = mains[surface.index]
   if not main then
-    main = { surface_index = surface.index, demand = 0, next_search = 0, next_check = 0 }
+    main = { surface_index = surface.index, consumption = 0, next_search = 0, next_check = 0 }
     mains[surface.index] = main
   end
 
@@ -104,7 +116,7 @@ local function get_main(force, surface)
     main.next_search = game.tick + constants.network_search_interval
     main.next_check = game.tick + constants.network_check_interval
     if scan.pole then
-      set_main(main, scan.pole, scan.demand)
+      set_main(main, scan.pole, scan.consumption)
       sub_network = resolve(main)
     end
   end
@@ -112,18 +124,32 @@ local function get_main(force, surface)
   return sub_network, main
 end
 
---- Remembers the highest demand and only lets it decrease slowly, so that a production stop does not make the main
---- network look small.
 --- @param main MainNetwork
-local function update_demand(main, sub_network)
-  local demand = get_demand(sub_network)
-  if main.id and main.id ~= sub_network.id then
-    -- Split or merged, so the remembered demand may be of a network that no longer exists
-    main.demand = demand
-    main.next_check = game.tick
+--- @param sub_network LuaElectricSubNetwork
+--- @param pole LuaEntity? In the network with the highest consumption
+local function finish_check(main, sub_network, pole)
+  main.scan = nil
+  main.next_check = game.tick + constants.network_check_interval
+
+  local challenger = pole and pole.valid and pole.electric_network
+  if challenger and challenger ~= sub_network then
+    local consumption = get_consumption(challenger)
+    if consumption > main.consumption * constants.network_switch_factor then
+      if main.challenger == challenger.id then
+        set_main(main, pole, consumption)
+      else
+        -- Check again soon, because this can be a short peak, for example of laser turrets
+        main.challenger = challenger.id
+        main.next_check = game.tick + constants.network_confirm_interval
+      end
+      return
+    end
   end
-  main.id = sub_network.id
-  main.demand = math.max(main.demand, demand)
+
+  -- Only let the remembered consumption decrease slowly, so that a production stop or an outage does not make the main
+  -- network look small
+  main.challenger = nil
+  main.consumption = math.max(main.consumption * constants.network_consumption_decay, (get_consumption(sub_network)))
 end
 
 --- Looks for a larger network, in a small part of the surface at a time. Called once per second for viewed surfaces.
@@ -135,7 +161,12 @@ function electric_network.check_main(force, surface)
   if not sub_network then
     return
   end
-  update_demand(main, sub_network)
+  if main.id and main.id ~= sub_network.id then
+    -- Split or merged, so the remembered consumption may be of a network that no longer exists
+    main.consumption = get_consumption(sub_network)
+    main.next_check = game.tick
+  end
+  main.id = sub_network.id
 
   local scan = main.scan
   if not scan then
@@ -160,17 +191,7 @@ function electric_network.check_main(force, surface)
     return
   end
 
-  main.scan = nil
-  main.next_check = game.tick + constants.network_check_interval
-  local pole = scan.pole
-  if pole and pole.valid and pole.electric_network ~= sub_network then
-    local demand = get_demand(pole.electric_network)
-    if demand > main.demand * constants.network_switch_factor then
-      set_main(main, pole, demand)
-      return
-    end
-  end
-  main.demand = main.demand * constants.network_demand_decay
+  finish_check(main, sub_network, scan.pole)
 end
 
 --- @param player LuaPlayer
