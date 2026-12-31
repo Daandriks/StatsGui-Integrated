@@ -1,81 +1,74 @@
-# Testchecklist Stats GUI Integrated 1.0.0
+# Testchecklist Stats GUI Integrated 1.1.0
 
-Bijgewerkt op 2026-12-30, Factorio 2.1.28 (Windows, Steam).
+Bijgewerkt op 2026-12-31, Factorio 2.1.28 (Windows, Steam).
 
 - `[x]` = uitgevoerd en geslaagd.
 - `[ ]` = nog niet uitgevoerd.
 
+Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves.
+
 ## 1. Uitgevoerd
 
-### Automatisch, zonder beeld
+### Netwerkkeuze, automatisch zonder beeld (33 controles; 21 daarvan ook zonder Space Age)
 
-18 controles, elk in drie omgevingen: met vier andere mods, zonder andere mods en met Space Age (54 van 54 geslaagd).
+- [x] Kiest het netwerk met het hoogste verbruik en blijft daarbij
+- [x] Hoofdnetwerk 30 minuten zonder stroom, met een groot tekort en na herstel: geen wissel
+- [x] Hoofdnetwerk 30 minuten stil door gebrek aan grondstoffen: geen wissel
+- [x] Storing of korte stroompiek in een ander netwerk: geen wissel
+- [x] Blijvend stilgelegd hoofdnetwerk: wissel na ongeveer 4 uur
+- [x] Ander netwerk ruim twee keer zo groot: wissel na twee controles
+- [x] Automatisch netwerk verdwenen: binnen 11 seconden vervangen
+- [x] Handmatig netwerk verdwenen: nooit vervangen, en hersteld als de paal terugkomt
+- [x] Netwerk splitsen en samenvoegen, paal toevoegen en weghalen
+- [x] Andere force, samengevoegde forces en een verwijderd oppervlak
 
-- [x] Standaardinstellingen: Right, Horizontal, beide "Adjust"-opties uit
-- [x] Alle vier de combinaties van Position en Layout
-- [x] Eén statistiek uit, alle statistieken uit en alle zes aan
-- [x] Links-horizontaal: statistieken vooraan, volgorde van andere modknoppen gelijk
-- [x] Een andere mod bouwt zijn knoppen of de hele balk opnieuw op (hele balk: alleen zonder de vier andere mods)
-- [x] Ruimte voor de FPS/UPS-indicator en de klok
-- [x] Statistiek van een andere mod via de remote interface
-- [x] Rechterpaneel verdwijnt bij een geopend treinvenster en komt terug
-- [x] Verborgen tijdens een tussenfilm en daarna terug
-- [x] Remote view
+### Rekentijd (49.401 palen, 99 netwerken, 17.001 chunks)
+
+- [x] Eerste keuze: 29 ms, eenmalig per oppervlak
+- [x] Eerste herbeoordeling: 19 ms extra, eenmalig
+- [x] Daarna elke 5 minuten: 35 stappen van hooguit 1,8 ms, één per seconde
+- [x] Tussen de herbeoordelingen: minder dan 0,01 ms per seconde
 
 ### In Factorio, met screenshots of muisbediening
 
-- [x] Vier combinaties op GUI-schaal 100% (1600x900), 125% (1600x900 en 1280x720) en 200% (2400x1350)
-- [x] Vier combinaties in volledig scherm op 2560x1600
-- [x] Alle zes statistieken tegelijk, links en rechts
-- [x] Modmenu: de nieuwe afbeelding is zichtbaar en de changelog opent zonder fout
-- [x] "Show playtime in days" (met een kunstmatig verkorte dag)
-- [x] FPS/UPS-indicator en klok zichtbaar boven het paneel, op 100%
-- [x] Tooltips links en rechts
-- [x] Klikken naast het rechterpaneel; een modknop reageert op een klik
-- [x] Multiplayer: lokale server met één speler, zonder fouten of desync
-- [x] Overstap van de originele mod met "Single line" uit: wordt Vertical en blijft dat na opnieuw laden
-- [x] Kopie van een bestaande save met alle eigen mods (600 ticks, zonder beeld)
+- [x] Quick settings: openen, sluiten, groepen, layout, vergrendeling, Reset layout, netwerk kiezen
+- [x] Horizontal en Vertical, Right en Left, en verplaatst naar rechtsonder
+- [x] GUI-schaal 100% (1600x900), 125% (1600x900), 150% (1600x900 en 1920x1080) en 200% (2400x1350)
+- [x] Te brede groepen lopen door op een volgende rij
+- [x] Trein, tussenfilm en een modbalk die door een andere mod wordt leeggemaakt
+- [x] Statistieken van een andere mod via de remote interface
+- [x] Nauvis, Vulcanus, Gleba zonder stroom, ruimteplatform en Remote view
+- [x] Testlab van Editor Extensions verandert de keuze van de echte fabriek niet
+- [x] Overstap van 1.0.0, ook op een kopie van een eigen save met 32 andere mods
+- [x] Multiplayer: lokale server met één verbonden speler, opnieuw verbinden, geen desync
+- [x] Twee spelers tegelijk op verschillende planeten en netwerken, waarvan één nagebootst
 
-### Space Age, in een losse testwereld
+### Tijdens het prototype, met dezelfde berekeningen
 
-De speler is met een script verplaatst, niet door zelf te reizen.
+- [x] Stroomwaarden gelijk aan het eigen venster van Factorio, bij overschot, tekort en ladende en ontladende accu's
+- [x] Slepen, terugschuiven binnen beeld en positie na opslaan en laden
 
-- [x] Nauvis, Vulcanus, Fulgora, Gleba en Aquilo: paneel staat goed, de evolutie wordt per planeet getoond
-- [x] Ruimteplatform, via Remote view en aan boord
-- [x] Terug naar Nauvis
+## 2. Nog niet getest
 
-### Installatiescript
-
-- [x] Installeren, opnieuw installeren en verwijderen op een kopie van de modmap
-- [x] Back-up gelijk aan de originele bestanden
-
-## 2. Optioneel, tijdens gewoon spelen
-
-Niet apart uitgevoerd. Deze punten hoeven niet bewust getest te worden; let er alleen op of iets opvalt.
-
-- [ ] Vensters van andere mods blijven bruikbaar bij Right
-- [ ] De waarden kloppen en veranderen mee tijdens normaal spelen
-- [ ] Instellingen blijven behouden na opslaan, afsluiten en opnieuw laden
-
-## 3. Nog niet getest
-
-- [ ] Multiplayer met twee of meer spelers met verschillende instellingen
-- [ ] Een speler die later aansluit of opnieuw verbindt
+- [ ] Multiplayer met twee of meer echte spelers
 - [ ] Andere talen dan Engels in beeld
 - [ ] Linux en macOS
+- [ ] Overstap van de originele mod Stats GUI naar 1.1.0 (de code hiervoor is gelijk aan 1.0.0)
 
-## 4. Bekende beperkingen
+## 3. Bekende beperkingen
 
-- Het rechterpaneel kan boven een venster van een andere mod liggen dat al openstond.
-- Op een klein scherm kan het rechterpaneel een lange modbalk links raken. In Remote view is daar minder ruimte, omdat Factorio er een lijst met planeten naast zet.
-- Na het opnieuw opbouwen van de modbalk door een andere mod kan de volgorde maximaal een seconde afwijken.
-- Position, Layout en hun toelichting zijn alleen in het Engels beschikbaar.
+- Het dashboard kan boven een venster van een andere mod liggen dat al openstond.
+- De mod rekent met een vaste breedte per modknop. Met brede knoppen van andere mods kan het dashboard de modbalk raken.
+- Instellingen die in Quick settings zijn gewijzigd, staan in de save en gelden niet voor nieuwe werelden.
+- Een groter netwerk wordt pas na 6 tot 10 minuten het hoofdnetwerk.
+- Nieuwe teksten van deze fork zijn alleen in het Engels beschikbaar.
 - De breedte van het minimappaneel staat vast in de mod. Controleer die na een grote Factorio-update.
 
-## 5. Bij iedere nieuwe versie
+## 4. Bij iedere nieuwe versie
 
 1. Controleer dat het versienummer in `info.json` en `changelog.txt` gelijk is en maar één keer in de changelog staat.
 2. Start de losse testomgeving met `tools\mod.ps1 test`.
 3. Open de changelog in het modmenu.
-4. Controleer de vier combinaties, tooltips, een trein, een tussenfilm en Remote view.
-5. Zoek in `factorio-current.log` naar `Error`.
+4. Controleer Horizontal en Vertical, Quick settings, verplaatsen, tooltips, een trein, een tussenfilm en Remote view.
+5. Kies een netwerk, ga naar een andere planeet en terug.
+6. Zoek in `factorio-current.log` naar `Error`.

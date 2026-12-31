@@ -92,15 +92,37 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 | Bestand | Inhoud |
 |---|---|
 | `info.json` | Naam, versie, Factorio-versie en afhankelijkheden |
-| `settings.lua` | De instellingen en hun standaardwaarden |
-| `constants.lua` | Lijst van statistieken, iconen en vaste maten |
+| `groups.lua` | De groepen en statistieken: volgorde, iconen, breedte en standaardwaarden |
+| `settings.lua` | De instellingen; die van groepen en statistieken volgen uit `groups.lua` |
+| `constants.lua` | Vaste maten, en de tijden voor de netwerkkeuze |
 | `control.lua` | Reageert op gebeurtenissen in het spel; ververst elke seconde |
-| `scripts/stats-gui.lua` | Bouwt en plaatst het paneel |
-| `scripts/player-data.lua` | Leest de instellingen per speler |
-| `scripts/sensor/` | De berekening van elke statistiek |
+| `scripts/dashboard.lua` | Bouwt, plaatst en ververst het dashboard |
+| `scripts/quick-settings.lua` | De knop in de modbalk en het venster Quick settings |
+| `scripts/electric-network.lua` | Bepaalt welk stroomnetwerk een speler ziet |
+| `scripts/stats.lua` | De waarde van elke statistiek |
+| `scripts/sensor/` | De berekeningen van de originele mod, gebruikt door `stats.lua` |
+| `scripts/external-sensors.lua` | Statistieken van andere mods |
+| `scripts/player-data.lua` | Leest de instellingen per speler en zet gegevens van oude versies om |
+| `graphics/quick-settings.png` | Het icoon, gemaakt met `tools/make-icon.py` |
 | `locale/` | Teksten en vertalingen; `locale/en` is de basis |
 
-Een statistiek toevoegen vraagt om een bestand in `scripts/sensor/`, een regel en een icoon in `constants.lua`, en teksten in `locale/en`.
+### Een statistiek of groep toevoegen
+
+1. Voeg de statistiek of groep toe aan `groups.lua`.
+2. Voeg de berekening toe aan `scripts/stats.lua`.
+3. Voeg de teksten toe aan `locale/en`. Voor een statistiek zijn dat de naam en `statsgui-show-sensor-<naam>`; voor een groep `group-<naam>` en `statsgui-show-group-<naam>`.
+
+Het dashboard, Quick settings en de instellingen nemen het daarna vanzelf over.
+
+### Hoe de netwerkkeuze werkt
+
+- Het hoofdnetwerk is het netwerk met het hoogste verbruik. De mod vergelijkt **geleverde** stroom, want de gevraagde stroom loopt bij een storing op tot vele malen het normale verbruik.
+- Alle palen doorzoeken gebeurt alleen als er geen bekend netwerk is, en dan hooguit elke 10 seconden.
+- Elke 5 minuten zoekt de mod in stroken van 128 tegels naar een groter netwerk. Dat moet twee controles achter elkaar meer dan twee keer zo groot zijn.
+- De mod onthoudt het hoogste verbruik van het hoofdnetwerk en laat dat per controle 10% zakken. Daardoor veroorzaakt stilstand geen wissel.
+- Een handmatige keuze wordt nooit vervangen.
+
+De getallen staan onderaan in `constants.lua`.
 
 ## Niet wijzigen
 
@@ -114,9 +136,11 @@ Een statistiek toevoegen vraagt om een bestand in `scripts/sensor/`, een regel e
 
 Bij een kleine update (2.1.x) is meestal niets nodig. Start wel de testomgeving en controleer:
 
-- Sluit het paneel rechts nog aan op het minimappaneel? Zo niet, pas `side_panel_width` in `constants.lua` aan.
+- Sluit het dashboard rechts nog aan op het minimappaneel? Zo niet, pas `side_panel_width` in `constants.lua` aan.
 - Staat het goed in Remote view? Dat regelen `remote_view_top` en `remote_view_border`.
 - Klopt de ruimte voor de FPS/UPS-indicator en de klok? Dat regelen `indicator_margin` en `indicator_line_height`.
+- Blijft een verplaatst dashboard binnen beeld? De maten staan onder "dimensions of the dashboard" in `constants.lua`.
+- Komen de stroomwaarden overeen met het eigen stroomvenster van Factorio?
 - Zijn alle iconen zichtbaar?
 
 Bij een grote update (bijvoorbeeld 2.2):
@@ -144,7 +168,7 @@ Neem alleen over wat je nodig hebt, met het nummer uit die lijst:
 git cherry-pick <nummer>
 ```
 
-Een conflict is waarschijnlijk in `scripts/stats-gui.lua`, `settings.lua`, `info.json` en `changelog.txt`, want die zijn in deze fork aangepast. Afbreken kan met `git cherry-pick --abort`. Vermeld overgenomen wijzigingen in de changelog.
+Een conflict is waarschijnlijk in `scripts/stats-gui.lua` (bestaat hier niet meer), `settings.lua`, `info.json` en `changelog.txt`, want die zijn in deze fork aangepast. Afbreken kan met `git cherry-pick --abort`. Vermeld overgenomen wijzigingen in de changelog.
 
 ## Meldingen van spelers
 

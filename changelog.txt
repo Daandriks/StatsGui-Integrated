@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-31
+  Major Features:
+    - The stats are now in a dashboard that is independent of the mod button bar. Turn off "Lock position" to move it.
+    - Added electricity stats: power consumption, available power, power satisfaction, power utilization and accumulator charge. Turned off by default.
+    - Added Quick settings, opened with a new button in the mod button bar.
+  Features:
+    - The stats are divided into the groups General and Electricity, which can be shown or hidden as a whole.
+    - The electricity stats follow the planet or space platform you are viewing, including in remote view. The main network is selected automatically, and you can select another network for each surface.
+  Changes:
+    - With the position set to left, the dashboard is below the mod button bar instead of in front of the buttons.
+    - In the horizontal layout, every stat has a fixed width.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-30
   Info:
