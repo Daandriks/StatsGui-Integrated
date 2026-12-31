@@ -12,15 +12,17 @@ Limited to:
 
 ## Possible future groups
 
-- Research
-- Production
-- Logistics
-- Defense
-- Environment
-- Player
-- Multiplayer
+| Group | Ideas |
+| --- | --- |
+| Research | Research progress, science packs per minute, research bonuses |
+| Production | Item production, item consumption, mining productivity, belt stack size, rockets launched |
+| Logistics | Available construction robots, available logistic robots, robot utilization, tracked item stock |
+| Defense | Enemies killed, nests destroyed, buildings lost, active alerts |
+| Environment | Total pollution |
+| Player | Health, deaths, current planet |
+| Multiplayer | Connected players |
 
-The contents of these groups have not been decided yet. New groups should fit the existing structure, so that they appear in the dashboard and in Quick settings without changes to either.
+These are ideas only and are not part of version 1.1.0. New groups should fit the existing structure, so that they appear in the dashboard and in Quick settings without changes to either.
 
 ## Other ideas
 
