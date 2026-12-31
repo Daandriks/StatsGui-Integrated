@@ -51,6 +51,10 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves.
 - [x] Reset layout herstelt layout en positie; vergrendeling en statistieken blijven gelijk
 - [x] Overstap van de originele Stats GUI 1.7.0, met Single line aan en uit: keuzes behouden, geen resten, ook na opnieuw laden
 
+### Praktijktest
+
+- [x] Eerste praktijktest van de geïnstalleerde versie door de maintainer
+
 ## 2. Nog niet getest
 
 - [ ] Multiplayer met twee of meer echte spelers

@@ -11,7 +11,7 @@ The texts and choices for the page of this mod on the Factorio Mod Portal.
 | License | MIT |
 | Source URL | https://github.com/Daandriks/StatsGui-Integrated |
 | Homepage | https://github.com/Daandriks/StatsGui-Integrated |
-| Images | The files in `docs/screenshots`, in order |
+| Images | The files in `docs/screenshots`, in order. These replace the six images of 1.0.0 |
 
 ## Summary
 
@@ -94,6 +94,12 @@ Mods that add their own statistics to Stats GUI through its `StatsGui` remote in
 - The dashboard can cover a window of another mod that was already open.
 - The new texts of this fork are only available in English.
 - Multiplayer was tested on a local server with one connected player, not yet with several real players at once.
+
+## Credits and development
+
+- **raiguard** is the original developer of Stats GUI, the mod that this fork is based on.
+- **Daandriks** maintains this fork, and decides on its functionality and design and on the approval of every release.
+- This fork is developed with the help of the AI tools Claude Code and ChatGPT.
 
 ## License
 

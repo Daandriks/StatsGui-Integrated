@@ -69,6 +69,12 @@ Other mods can add custom sensors via the same `StatsGui` remote interface as th
 - The dashboard can cover a window of another mod that was already open.
 - The new texts of this fork are only available in English.
 
+## Credits and development
+
+- **raiguard** is the original developer of Stats GUI, the mod that this fork is based on.
+- **Daandriks** maintains this fork, and decides on its functionality and design and on the approval of every release.
+- This fork is developed with the help of the AI tools Claude Code and ChatGPT.
+
 ## License
 
 [MIT](LICENSE), copyright (c) 2019 raiguard.
