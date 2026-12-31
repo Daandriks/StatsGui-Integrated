@@ -1,4 +1,4 @@
-local constants = require("constants")
+local groups = require("groups")
 
 data:extend({
   {
@@ -48,14 +48,26 @@ data:extend({
   },
 })
 
-for _, sensor_data in pairs(constants.builtin_sensors) do
+local function add_bool_setting(name, default_value, order)
   data:extend({
     {
       type = "bool-setting",
-      name = "statsgui-show-sensor-" .. sensor_data.name,
+      name = name,
       setting_type = "runtime-per-user",
-      default_value = sensor_data.enabled,
-      order = sensor_data.order,
+      default_value = default_value,
+      order = order,
     },
   })
+end
+
+add_bool_setting("statsgui-show-dashboard", true, "a")
+add_bool_setting("statsgui-lock-position", true, "aba")
+add_bool_setting("statsgui-show-group-headers", true, "abb")
+
+for i, group in ipairs(groups) do
+  local order = string.format("b%02d", i)
+  add_bool_setting("statsgui-show-group-" .. group.name, group.enabled, order)
+  for j, stat in ipairs(group.stats) do
+    add_bool_setting("statsgui-show-sensor-" .. stat.name, stat.enabled, string.format("%s-%02d", order, j))
+  end
 end
