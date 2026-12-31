@@ -46,7 +46,8 @@ function New-Package {
   $build = New-Item -ItemType Directory -Force (Join-Path $root "build")
   $zip = Join-Path $build.FullName "$folder.zip"
   git -C $root -c core.autocrlf=false archive --format=zip "--prefix=$folder/" -o $zip HEAD `
-    info.json changelog.txt LICENSE README.md thumbnail.png control.lua constants.lua settings.lua locale scripts
+    info.json changelog.txt LICENSE README.md thumbnail.png `
+    constants.lua control.lua data.lua groups.lua settings.lua graphics locale scripts
   if ($LASTEXITCODE -ne 0) { throw "Could not create the package." }
   Write-Host "Package: $zip"
   $zip
