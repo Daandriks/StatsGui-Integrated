@@ -43,17 +43,19 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves.
 - [x] Multiplayer: lokale server met één verbonden speler, opnieuw verbinden, geen desync
 - [x] Twee spelers tegelijk op verschillende planeten en netwerken, waarvan één nagebootst
 
-### Tijdens het prototype, met dezelfde berekeningen
+### Extra regressietests met de definitieve ZIP
 
-- [x] Stroomwaarden gelijk aan het eigen venster van Factorio, bij overschot, tekort en ladende en ontladende accu's
-- [x] Slepen, terugschuiven binnen beeld en positie na opslaan en laden
+- [x] Alle vijf stroomstatistieken gelijk aan het eigen venster van Factorio: overschot, tekort, ladende accu's, ontladende accu's en zonnepanelen met accu's
+- [x] Slepen met de muis, horizontaal en verticaal, en terugschuiven vanaf de schermrand
+- [x] Vergrendeld dashboard is niet te verslepen en blijft staan na opslaan en laden
+- [x] Reset layout herstelt layout en positie; vergrendeling en statistieken blijven gelijk
+- [x] Overstap van de originele Stats GUI 1.7.0, met Single line aan en uit: keuzes behouden, geen resten, ook na opnieuw laden
 
 ## 2. Nog niet getest
 
 - [ ] Multiplayer met twee of meer echte spelers
 - [ ] Andere talen dan Engels in beeld
 - [ ] Linux en macOS
-- [ ] Overstap van de originele mod Stats GUI naar 1.1.0 (de code hiervoor is gelijk aan 1.0.0)
 
 ## 3. Bekende beperkingen
 
