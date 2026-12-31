@@ -44,6 +44,7 @@ script.on_init(function()
   storage.players = {}
   storage.research_progress_samples = {}
   storage.research_progress_strings = {}
+  storage.surface_bounds = {}
   for i, player in pairs(game.players) do
     player_data.init(i)
     player_data.migrate_single_line(player)
@@ -55,6 +56,7 @@ end)
 script.on_configuration_changed(function()
   storage.main_networks = storage.main_networks or {}
   storage.research_progress_samples = {}
+  storage.surface_bounds = storage.surface_bounds or {}
   for i, player in pairs(game.players) do
     local player_table = storage.players[i]
     player_data.migrate_stats_window(player_table)
@@ -90,6 +92,8 @@ script.on_event({
 }, update_player)
 
 -- SURFACES AND FORCES
+
+script.on_event(defines.events.on_chunk_generated, electric_network.on_chunk_generated)
 
 script.on_event(defines.events.on_surface_deleted, function(e)
   electric_network.on_surface_deleted(e.surface_index)
