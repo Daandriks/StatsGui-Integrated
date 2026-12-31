@@ -22,9 +22,11 @@ local alert_color = { 1, 0.35, 0.3 }
 --- @field icon SpritePath?
 --- @field alert boolean?
 --- @field width uint
+--- @field own_width boolean? Whether the value uses less than `width` if it is shorter
 
 --- @class DashboardPanel
 --- @field name string
+--- @field continued boolean? Whether this is a next line of the same group
 --- @field rows DashboardRow[]
 
 -- CONTENTS
@@ -97,6 +99,7 @@ local function add_external_rows(player, rows)
         value = value,
         tooltip = name or caption,
         width = constants.external_width,
+        own_width = true,
       }
     end
   end
@@ -149,13 +152,33 @@ end
 --- @return uint width
 local function get_horizontal_width(panel, headers)
   local width = 18
-  if headers then
+  if headers and not panel.continued then
     width = width + constants.header_width + 8
   end
   for _, row in pairs(panel.rows) do
     width = width + row.width + (row.icon and 46 or 18)
   end
   return width
+end
+
+--- Splits groups that are too wide into multiple lines.
+--- @param panels DashboardPanel[]
+--- @return DashboardPanel[]
+local function split_panels(panels, headers, available_width)
+  local lines = {}
+  for _, panel in pairs(panels) do
+    local line = { name = panel.name, rows = {} }
+    lines[#lines + 1] = line
+    for _, row in pairs(panel.rows) do
+      line.rows[#line.rows + 1] = row
+      if #line.rows > 1 and get_horizontal_width(line, headers) > available_width then
+        line.rows[#line.rows] = nil
+        line = { name = panel.name, rows = { row }, continued = true }
+        lines[#lines + 1] = line
+      end
+    end
+  end
+  return lines
 end
 
 --- @param panel DashboardPanel
@@ -169,7 +192,7 @@ local function add_horizontal_panel(parent, panel, window, headers, labels)
   end
   -- Same styles as the mod-gui button bar
   local inner = outer.add({ type = "frame", style = "mod_gui_inside_deep_frame" })
-  if headers then
+  if headers and not panel.continued then
     local cell = inner.add({ type = "frame", style = "shallow_frame" })
     cell.style.height = constants.cell_height
     local label = cell.add({ type = "label", style = "caption_label", caption = { "statsgui.group-" .. panel.name } })
@@ -181,7 +204,11 @@ local function add_horizontal_panel(parent, panel, window, headers, labels)
     cell.style.height = constants.cell_height
     add_icon(cell, row.icon, 24)
     local label = cell.add({ type = "label", style = "semibold_label", tooltip = row.tooltip })
-    label.style.width = row.width
+    if row.own_width then
+      label.style.maximal_width = row.width
+    else
+      label.style.width = row.width
+    end
     labels[#labels + 1] = label
   end
 end
@@ -237,10 +264,11 @@ end
 
 --- @param panels DashboardPanel[]
 --- @param available_width double
+--- @param align "left"|"right" Of groups below each other
 --- @return LuaGuiElement[] labels
 --- @return uint width Unscaled
 --- @return uint height Unscaled
-local function add_panels(window, panels, settings, available_width)
+local function add_panels(window, panels, settings, available_width, align)
   local labels = {}
   local headers = settings.show_group_headers and #panels > 1
   local handle_window = not settings.lock_position and window or nil
@@ -255,29 +283,28 @@ local function add_panels(window, panels, settings, available_width)
     return labels, constants.vertical_width + 24, height
   end
 
-  local widths, total_width, largest_width = {}, 0, 0
-  for i, panel in pairs(panels) do
-    widths[i] = get_horizontal_width(panel, headers)
-    if i == 1 and handle_window then
-      widths[i] = widths[i] + constants.handle_size + 8
-    end
-    total_width = total_width + widths[i]
-    largest_width = math.max(largest_width, widths[i])
+  local handle_width = handle_window and constants.handle_size + 8 or 0
+  local lines = split_panels(panels, headers, available_width - handle_width)
+  local total_width, largest_width = 0, 0
+  for i, line in pairs(lines) do
+    local width = get_horizontal_width(line, headers) + (i == 1 and handle_width or 0)
+    total_width = total_width + width
+    largest_width = math.max(largest_width, width)
   end
   -- Put the groups below each other if they do not fit next to each other
   local stacked = total_width > available_width
   local flow = window.add({ type = "flow", direction = stacked and "vertical" or "horizontal" })
   if stacked then
     flow.style.vertical_spacing = 0
-    flow.style.horizontal_align = "right"
+    flow.style.horizontal_align = align
   else
     flow.style.horizontal_spacing = 0
   end
-  for i, panel in pairs(panels) do
-    add_horizontal_panel(flow, panel, i == 1 and handle_window or nil, headers, labels)
+  for i, line in pairs(lines) do
+    add_horizontal_panel(flow, line, i == 1 and handle_window or nil, headers, labels)
   end
   local panel_height = constants.cell_height + 17
-  return labels, stacked and largest_width or total_width, stacked and panel_height * #panels or panel_height
+  return labels, stacked and largest_width or total_width, stacked and panel_height * #lines or panel_height
 end
 
 -- POSITION
@@ -458,8 +485,10 @@ function dashboard.update(player, player_table, cache)
     player_table.window = window
     player_table.window_key = key
     player_table.shown_values = {}
+    local placement = player_table.placement or get_default_placement(player, player_table.settings)
+    local align = placement.right and "right" or "left"
     player_table.labels, player_table.width, player_table.height =
-      add_panels(window, panels, player_table.settings, available_width)
+      add_panels(window, panels, player_table.settings, available_width, align)
   end
 
   local i = 0
