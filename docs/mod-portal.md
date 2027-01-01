@@ -11,7 +11,7 @@ The texts and choices for the page of this mod on the Factorio Mod Portal.
 | License | MIT |
 | Source URL | https://github.com/Daandriks/StatsGui-Integrated |
 | Homepage | https://github.com/Daandriks/StatsGui-Integrated |
-| Images | The files in `docs/screenshots`, in order. Still the images of 1.2.0 |
+| Images | The files in `docs/screenshots`, in order. These replace the six images of 1.2.0 |
 
 ## Summary
 

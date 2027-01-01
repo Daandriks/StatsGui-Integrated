@@ -1,6 +1,6 @@
 # Ontwerp Stats GUI Integrated 1.2.1
 
-Stand 2027-01-01: goedgekeurd en gebouwd op branch `release-1.2.1`. Nog niet geïnstalleerd of gepubliceerd. Maten zijn in GUI-eenheden (pixels bij 100%).
+Stand 2027-01-01: goedgekeurd, gebouwd op branch `release-1.2.1` en door de maintainer getest. Maten zijn in GUI-eenheden (pixels bij 100%).
 
 ## 1. Haalbaarheid
 

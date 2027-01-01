@@ -64,9 +64,12 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 | Eén statistiek aan of uit | 0,20 ms | 0,22 ms |
 | Alles opnieuw opbouwen | 0,29 ms | 0,32 ms |
 
+### Praktijk
+
+- [x] Praktijktest door de maintainer in de eigen Factorio, met een eigen save en de volledige modlijst
+
 ## 2. Nog niet getest
 
-- [ ] Praktijktest door de maintainer
 - [ ] Multiplayer met twee of meer echte spelers
 - [ ] Andere talen dan Engels in beeld
 - [ ] Linux en macOS
