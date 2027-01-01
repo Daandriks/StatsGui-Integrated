@@ -680,6 +680,33 @@ local groups = {
       },
     },
   },
+  {
+    name = "multiplayer",
+    enabled = false,
+    header_width = 104,
+    stats = {
+      { name = "connected-players", scope = "world", icon = "entity/character", width = 46 },
+      { name = "teammates", scope = "force", icon = "virtual-signal/signal-white-flag", width = 30 },
+      { name = "player-locations", scope = "force", rate = 5, icon = "utility/gps_map_icon", width = 84 },
+      { name = "personal-playtime", scope = "player", icon = "virtual-signal/signal-hourglass", width = 76 },
+      {
+        name = "current-session",
+        value = "session-duration",
+        scope = "player",
+        icon = "virtual-signal/signal-clock",
+        width = 68,
+        name_width = 166,
+      },
+      {
+        name = "registered-players",
+        scope = "world",
+        rate = 5,
+        icon = "virtual-signal/signal-number-sign",
+        width = 30,
+        name_width = 160,
+      },
+    },
+  },
 }
 
 for _, group in ipairs(groups) do
