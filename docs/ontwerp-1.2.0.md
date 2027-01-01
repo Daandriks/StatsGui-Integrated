@@ -221,3 +221,11 @@ Aandachtspunten voor de implementatie:
 - Bij 150% schuift een rechts verankerd horizontaal paneel nog 1 pixel bij ontgrendelen, door afronding.
 - Een titel langer dan ongeveer tien tekens past niet in het horizontale titelvak (Environment, en Production zodra de greep zichtbaar is). General en Electricity passen wel. Los dit op zodra er een groep met een langere naam komt.
 - Op kleine schermen kan de volgorde of een gat blijven bestaan als je panelen na elkaar verticaal maakt, omdat het andere paneel niet mag opschuiven.
+
+## 16. Afwijkingen in de implementatie
+
+- **Verschuiving bij 150%:** opgelost. Een venster wordt uitgelijnd op de rand die blijft staan, met een maat die bij elke schaal een heel aantal pixels is.
+- **Lange titels:** een groep kan in `groups.lua` een eigen `header_width` krijgen. Een titel wordt nooit afgekapt.
+- **Te weinig ruimte:** panelen overlappen zo dat de greep van de andere panelen zichtbaar blijft, in plaats van allemaal in de hoek.
+- **Migratie:** staat in een eigen bestand, `scripts/dashboard-migration.lua`. Groepen uit een versleept venster blijven aan dezelfde schermrand gekoppeld.
+- **Quick settings:** vaste afmeting. De kop met de zichtbaarheid blijft staan, alleen de instellingen scrollen.
