@@ -19,7 +19,7 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 
 ### Weergave
 
-- [x] Ver- en ontgrendelen verschuift de waarden 0 pixels bij 125%, 150%, 175% en 200% (64 vergelijkingen, 1920x1080)
+- [x] Ver- en ontgrendelen verschuift de waarden 0 pixels bij 100%, 125%, 150%, 175% en 200% (80 vergelijkingen, 1920x1080)
 - [x] Quick settings heeft in elke categorie dezelfde afmeting, ook met negen groepen
 - [x] Quick settings scrolt op 1280x720 met 200% en houdt de scrollpositie na een vinkje
 - [x] Lange groepsnamen (Environment, Production, Multiplayer) zijn volledig leesbaar, met en zonder greep
@@ -38,7 +38,7 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 
 ### Overstap
 
-- [x] Dertien situaties uit 1.1.0: elke groep houdt zijn plek; zes daarvan per pixel vergeleken
+- [x] Dertien situaties uit 1.1.0: elke groep houdt zijn plek; vijf daarvan per pixel vergeleken
 - [x] Kopie van een eigen save met versleept dashboard, op vijf schermformaten
 - [x] 1.0.0, en de originele Stats GUI 1.7.0 met Single line aan en uit
 
