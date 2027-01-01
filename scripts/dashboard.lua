@@ -328,8 +328,8 @@ end
 --- Gives every panel that was not moved by the player a new slot after the screen or a setting for all panels changed,
 --- in the current order.
 --- @param panels table<string, DashboardPanel>
-local function check_environment(player, player_table, panels, area)
-  local key = panel_layout.get_environment_key(player, player_table.settings, area)
+local function check_environment(player_table, panels, area)
+  local key = panel_layout.get_environment_key(player_table.settings, area)
   player_table.environment = player_table.environment or {}
   if player_table.environment[area.context] == key then
     return
@@ -397,9 +397,8 @@ local function round(value)
 end
 
 --- @param panel DashboardPanel
-local function update_location(player, panel, size, x, y)
-  local _, _, scale = panel_layout.get_screen_size(player)
-  local frame = panel.frame
+local function update_location(panel, area, size, x, y)
+  local frame, scale = panel.frame, area.scale
   local location = {
     x = frame.width and round((x + size.width) * scale) - round(frame.width * scale) or round(x * scale),
     y = frame.height and round((y + size.height) * scale) - round(frame.height * scale) or round(y * scale),
@@ -418,7 +417,7 @@ local function update_panel(player, settings, entry, area)
   local header_width = panel_layout.get_header_width(settings, group)
   local vertical = panel.layout == "vertical"
   local size = panel_layout.get_size(rows, vertical, header_width, entry.available_width)
-  local x, y, right, bottom = panel_layout.get_position(player, panel, area, size)
+  local x, y, right, bottom = panel_layout.get_position(panel, area, size)
   local valid = panel.window and panel.window.valid
   local moving = valid and is_moving(panel)
   if moving then
@@ -482,7 +481,7 @@ local function update_panel(player, settings, entry, area)
   panel.shown_size = size
   if rebuilt or not moving then
     panel.moved_tick = nil
-    update_location(player, panel, size, x, y)
+    update_location(panel, area, size, x, y)
   end
   -- Do not overlap the control hints of the train GUI
   local opened = player.opened_gui_type == defines.gui_type.entity and player.opened
@@ -521,7 +520,7 @@ function dashboard.update(player, player_table, cache)
 
   local panels = get_panels(player_table)
   local area = panel_layout.get_area(player, settings)
-  check_environment(player, player_table, panels, area)
+  check_environment(player_table, panels, area)
 
   local entries = {}
   for i, group in pairs(groups) do
@@ -543,7 +542,7 @@ function dashboard.update(player, player_table, cache)
         network_key = network_key,
         order = panel.rank or i,
         -- The player decides what a moved panel can cover
-        available_width = panel.placement and panel_layout.get_screen_size(player) or area.width,
+        available_width = panel.placement and area.screen_width or area.width,
       }
     end
   end
@@ -559,7 +558,7 @@ function dashboard.update(player, player_table, cache)
     local reserved = dashboard.get_reserved_rows(settings, group, entry.rows)
     panel.size = panel_layout.get_size(reserved, vertical, header_width, entry.available_width)
     if not panel.placement then
-      changed = panel_layout.assign_slot(player, panels, group.name, area, panel.size, vertical) or changed
+      changed = panel_layout.assign_slot(panels, group.name, area, panel.size, vertical) or changed
     end
   end
 
@@ -589,16 +588,16 @@ function dashboard.on_moved(player, player_table, element)
   if own_location and own_location.x == location.x and own_location.y == location.y then
     return false
   end
-  local _, _, scale = panel_layout.get_screen_size(player)
+  local area = panel_layout.get_area(player, player_table.settings)
   local frame, size = panel.frame, panel.shown_size
-  local x, y = location.x / scale, location.y / scale
+  local x, y = location.x / area.scale, location.y / area.scale
   if frame.width then
     x = x + frame.width - size.width
   end
   if frame.height then
     y = y + frame.height - size.height
   end
-  panel.placement = panel_layout.get_placement(player, x, y, size)
+  panel.placement = panel_layout.get_placement(area, x, y, size)
   panel.moved_tick = game.tick
   return true
 end

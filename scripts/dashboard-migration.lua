@@ -81,13 +81,14 @@ local function migrate_slots(player, player_table, panels)
     panels[entry.name].layout = settings.layout
     offset = offset + (below and entry.new.height or entry.new.width)
   end
-  player_table.environment = { [area.context] = panel_layout.get_environment_key(player, settings, area) }
+  player_table.environment = { [area.context] = panel_layout.get_environment_key(settings, area) }
 end
 
 --- Gives the groups the position that they had in the window that the player moved.
 local function migrate_placement(player, player_table, panels)
   local settings, placement = player_table.settings, player_table.placement
-  local screen_width, screen_height = panel_layout.get_screen_size(player)
+  local area = panel_layout.get_area(player, settings)
+  local screen_width, screen_height = area.screen_width, area.screen_height
   local vertical = settings.layout == "vertical"
   local handle = settings.lock_position and 0 or handle_size
   local handle_x, handle_y = vertical and 0 or handle, vertical and handle or 0
@@ -123,7 +124,7 @@ local function migrate_placement(player, player_table, panels)
     local y = window_y + entry.y + (placement.bottom and entry.old.height - entry.new.height or 0)
     -- The same edges for every group, so that the groups stay next to each other on another screen
     panels[entry.name].placement =
-      panel_layout.get_placement(player, x, y, entry.new, placement.right == true, placement.bottom == true)
+      panel_layout.get_placement(area, x, y, entry.new, placement.right == true, placement.bottom == true)
     panels[entry.name].layout = settings.layout
   end
 end

@@ -24,7 +24,11 @@ local constants = require("constants")
 --- @field right boolean Whether `x` is the distance to the right edge
 --- @field bottom boolean Whether `y` is the distance to the bottom edge
 
---- @class PanelArea The space for the slots
+--- @class PanelArea The screen, and the space for the slots. Determined once per update.
+--- @field screen_width double
+--- @field screen_height double
+--- @field scale double
+--- @field zone { x: double, y: double, width: double, height: double } The mod button bar
 --- @field context "normal"|"remote" Remote view has its own slots, because there is less space
 --- @field right boolean Whether the slots start at the right
 --- @field x double Distance of the slots to the edge of the screen
@@ -117,13 +121,17 @@ end
 --- @param player LuaPlayer
 --- @return PanelArea
 function panel_layout.get_area(player, settings)
-  local width, height = panel_layout.get_screen_size(player)
+  local width, height, scale = panel_layout.get_screen_size(player)
   local remote = player.controller_type == defines.controllers.remote
   local zone = get_button_zone(player)
   local area = {
     context = remote and "remote" or "normal",
     right = settings.position == "right",
     headers = settings.show_group_headers,
+    screen_width = width,
+    screen_height = height,
+    scale = scale,
+    zone = zone,
   }
   if not area.right then
     area.x, area.y = 0, constants.default_left_top + zone.y
@@ -149,11 +157,10 @@ end
 --- Identifies everything that can change the place of all panels at once.
 --- @param area PanelArea
 --- @return string
-function panel_layout.get_environment_key(player, settings, area)
-  local width, height = panel_layout.get_screen_size(player)
+function panel_layout.get_environment_key(settings, area)
   return table.concat({
-    math.floor(width),
-    math.floor(height),
+    math.floor(area.screen_width),
+    math.floor(area.screen_height),
     math.floor(area.width),
     settings.position,
     settings.layout,
@@ -168,17 +175,16 @@ end
 --- @return double y
 --- @return boolean right Whether the right edge stays at its place if the size changes
 --- @return boolean bottom Whether the bottom edge stays at its place if the size changes
-function panel_layout.get_position(player, panel, area, size)
-  local screen_width, screen_height = panel_layout.get_screen_size(player)
+function panel_layout.get_position(panel, area, size)
   local place = panel.placement
   if not place then
     local slot = panel.slots[area.context]
     place = { x = area.x + slot.x, y = area.y + slot.y, right = area.right, bottom = false }
   end
-  local max_x, max_y = screen_width - size.width, screen_height - size.height
+  local max_x, max_y = area.screen_width - size.width, area.screen_height - size.height
   local x = clamp(place.right and max_x - place.x or place.x, max_x)
   local y = clamp(place.bottom and max_y - place.y or place.y, max_y)
-  local zone = get_button_zone(player)
+  local zone = area.zone
   if overlaps({ x = x, y = y, width = size.width, height = size.height }, zone) then
     y = zone.y + zone.height
   end
@@ -186,13 +192,13 @@ function panel_layout.get_position(player, panel, area, size)
 end
 
 --- Describes a position as the distance to the edges of the screen, so that it stays valid on another screen.
+--- @param area PanelArea
 --- @param size PanelSize
 --- @param right boolean? The nearest edge by default
 --- @param bottom boolean? The nearest edge by default
 --- @return PanelPlacement
-function panel_layout.get_placement(player, x, y, size, right, bottom)
-  local screen_width, screen_height = panel_layout.get_screen_size(player)
-  local max_x, max_y = screen_width - size.width, screen_height - size.height
+function panel_layout.get_placement(area, x, y, size, right, bottom)
+  local max_x, max_y = area.screen_width - size.width, area.screen_height - size.height
   x, y = clamp(x, max_x), clamp(y, max_y)
   if right == nil then
     right = max_x - x < x
@@ -206,20 +212,25 @@ end
 -- SLOTS
 
 --- The places of the mod button bar and the other panels, relative to the default corner. Hidden panels keep their place.
-local function get_used_places(player, panels, name, area)
-  local screen_width = panel_layout.get_screen_size(player)
-  local zone = get_button_zone(player)
-  zone.x, zone.y = area.right and screen_width - area.x - zone.x - zone.width or zone.x - area.x, zone.y - area.y
-  local used = { zone }
+local function get_used_places(panels, name, area)
+  local zone = area.zone
+  local used = {
+    {
+      x = area.right and area.screen_width - area.x - zone.x - zone.width or zone.x - area.x,
+      y = zone.y - area.y,
+      width = zone.width,
+      height = zone.height,
+    },
+  }
   for other_name, panel in pairs(panels) do
     if other_name ~= name then
       if not panel.placement then
         used[#used + 1] = panel.slots[area.context]
       elseif panel.size then
         local size = panel.size
-        local x, y = panel_layout.get_position(player, panel, area, size)
+        local x, y = panel_layout.get_position(panel, area, size)
         used[#used + 1] = {
-          x = area.right and screen_width - area.x - x - size.width or x - area.x,
+          x = area.right and area.screen_width - area.x - x - size.width or x - area.x,
           y = y - area.y,
           width = size.width,
           height = size.height,
@@ -319,13 +330,13 @@ end
 --- @param size PanelSize
 --- @param vertical boolean
 --- @return boolean changed
-function panel_layout.assign_slot(player, panels, name, area, size, vertical)
+function panel_layout.assign_slot(panels, name, area, size, vertical)
   local panel = panels[name]
   local slot = panel.slots[area.context]
   if slot and slot.width == size.width and slot.height == size.height then
     return false
   end
-  local used = get_used_places(player, panels, name, area)
+  local used = get_used_places(panels, name, area)
   if slot then
     local resized = { x = slot.x, y = slot.y, width = size.width, height = size.height, vertical = vertical }
     if is_free(resized, used, area.full_width, area.height) then
