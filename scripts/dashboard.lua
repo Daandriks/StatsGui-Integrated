@@ -5,10 +5,12 @@ local dashboard = {}
 local constants = require("constants")
 local groups = require("groups")
 
-local electric_network = require("scripts.electric-network")
+local cells = require("scripts.cells")
 local external_sensors = require("scripts.external-sensors")
+local format = require("scripts.format")
+local metrics = require("scripts.metrics")
 local panel_layout = require("scripts.panel-layout")
-local stats = require("scripts.stats")
+local tooltips = require("scripts.tooltips")
 
 local normal_color = { 1, 1, 1 }
 local alert_color = { 1, 0.35, 0.3 }
@@ -18,7 +20,11 @@ local no_value = "–"
 --- @field key string Changes if the row has to be rebuilt
 --- @field name LocalisedString?
 --- @field value LocalisedString
---- @field tooltip LocalisedString
+--- @field value_key string Changes together with the value
+--- @field tooltip_key string Changes together with the tooltip
+--- @field cell StatCell? Nil for a stat of another mod
+--- @field record MetricsRecord?
+--- @field tooltip LocalisedString? Only for a stat of another mod
 --- @field icon SpritePath?
 --- @field alert boolean?
 --- @field width uint
@@ -37,82 +43,57 @@ local no_value = "–"
 --- @field covers_info boolean? Whether the panel covers the information about entities
 --- @field window LuaGuiElement?
 --- @field key string? Changes if the window has to be rebuilt
---- @field labels LuaGuiElement[]?
---- @field shown_values string[]?
+--- @field cells PanelCell[]?
 --- @field frame table? Size and alignment of the window
 --- @field location GuiLocation? Last location that was set by the mod
 --- @field shown_size PanelSize? Size of the window without a handle outside of the panel
 --- @field moved_tick uint?
 
+--- @class PanelCell What is shown in one cell
+--- @field label LuaGuiElement
+--- @field sprite LuaGuiElement?
+--- @field hints LuaGuiElement[] Elements with the tooltip
+--- @field value string?
+--- @field alert boolean?
+--- @field icon SpritePath?
+--- @field tooltip string?
+
 -- CONTENTS
 
---- @return DashboardRow[] rows
---- @return string? network_key
-local function get_stat_rows(player, player_table, group, cache)
-  local settings = player_table.settings
-  local rows = {}
-
-  local enabled_stats = {}
-  for _, stat in pairs(group.stats) do
-    if settings["show_" .. stat.name] then
-      enabled_stats[#enabled_stats + 1] = stat
-    end
-  end
-  if #enabled_stats == 0 then
-    return rows
-  end
-
-  local source = player
-  local network_tooltip, network_key
-  local has_source, network_lost = true, false
-  if group.electric_network then
-    local sub_network, selection, automatic = electric_network.get(player, player_table)
-    local _
-    _, network_tooltip, network_key = electric_network.describe(player, sub_network, selection, automatic)
-    if sub_network then
-      source = electric_network.read(sub_network, cache)
-    else
-      -- A missing selected network is a problem, a surface without electricity is not
-      has_source, network_lost = false, not automatic
-      local status = automatic and "statsgui.no-network" or "statsgui.network-lost"
-      network_tooltip = { "", { status }, "\n", network_tooltip }
-    end
-  end
-
-  for _, stat in pairs(enabled_stats) do
-    local value, alert
-    if has_source then
-      value, alert = stats[stat.name](source)
-    end
-    alert = alert or network_lost
-    local tooltip = { stat.label }
-    if network_tooltip then
-      tooltip = { "", tooltip, "\n", { stat.label .. "-tooltip" }, "\n\n", network_tooltip }
-    end
-    rows[#rows + 1] = {
-      key = stat.name .. (alert and "!" or ""),
-      name = { stat.label },
-      -- A selected stat keeps its place without a value, which is not the same as 0
-      value = value or no_value,
-      tooltip = tooltip,
-      icon = alert and stat.alert_icon or stat.icon,
-      alert = alert,
-      width = stat.width,
-    }
-  end
-  return rows, network_key
+--- @param context MetricsContext
+--- @param cell StatCell
+--- @return DashboardRow
+local function get_row(context, cell)
+  local stat, record = cell.stat, metrics.read(context, cell)
+  return {
+    key = cell.key,
+    name = { stat.label },
+    -- A selected stat keeps its place without a value, which is not the same as 0
+    value = record.value or no_value,
+    value_key = record.value_key,
+    tooltip_key = tooltips.get_key(context, cell, record),
+    cell = cell,
+    record = record,
+    icon = record.alert and stat.alert_icon or record.icon or stat.icon,
+    alert = record.alert,
+    width = stat.width,
+    name_width = stat.name_width,
+    value_width = stat.value_width,
+  }
 end
 
 local function add_external_rows(player, rows)
-  for i, sensor in pairs(external_sensors) do
+  for i, sensor in pairs(external_sensors.list) do
     local caption = sensor(player)
     if caption then
-      local name, value = stats.split_caption(caption)
+      local name, value = external_sensors.split_caption(caption)
       rows[#rows + 1] = {
         key = "external-" .. i,
         name = name,
         value = value,
+        value_key = format.key(value),
         tooltip = name or caption,
+        tooltip_key = format.key(name or caption),
         width = constants.external_width,
         own_width = true,
       }
@@ -120,40 +101,38 @@ local function add_external_rows(player, rows)
   end
 end
 
+--- @param context MetricsContext
 --- @return DashboardRow[] rows
---- @return string? network_key
-function dashboard.get_rows(player, player_table, group, cache)
-  if not player_table.settings.groups[group.name] then
-    return {}
+function dashboard.get_rows(context, group)
+  local rows = {}
+  if not context.settings.groups[group.name] then
+    return rows
   end
-  local rows, network_key = get_stat_rows(player, player_table, group, cache)
+  for i, cell in ipairs(cells.get(context.player.index, context.player_table, group)) do
+    rows[i] = get_row(context, cell)
+  end
   if group.external then
-    add_external_rows(player, rows)
+    add_external_rows(context.player, rows)
   end
-  return rows, network_key
+  return rows
 end
 
 --- Whether the settings show a group. This does not depend on the values.
-function dashboard.is_enabled(settings, group)
-  if not settings.groups[group.name] then
+--- @param player LuaPlayer
+function dashboard.is_enabled(player, player_table, group)
+  if not player_table.settings.groups[group.name] then
     return false
   end
-  for _, stat in pairs(group.stats) do
-    if settings["show_" .. stat.name] then
-      return true
-    end
-  end
-  return group.external == true and #external_sensors > 0
+  return #cells.get(player.index, player_table, group) > 0 or group.external == true and #external_sensors.list > 0
 end
 
 --- The rows that decide how much space a panel needs.
+--- @param group_cells StatCell[]
 --- @param external_rows uint Number of stats of other mods
-function dashboard.get_reserved_rows(settings, group, external_rows)
+local function get_reserved_rows(group_cells, external_rows)
   local reserved = {}
-  for _, stat in pairs(group.stats) do
-    if settings["show_" .. stat.name] then
-      reserved[#reserved + 1] = stat
-    end
+  for i, cell in ipairs(group_cells) do
+    reserved[i] = cell.stat
   end
   for _ = 1, external_rows do
     reserved[#reserved + 1] = { width = constants.external_width }
@@ -173,14 +152,14 @@ end
 
 -- LAYOUT
 
+--- @return LuaGuiElement?
 local function add_icon(parent, icon, size)
   if icon and helpers.is_valid_sprite_path(icon) then
     local sprite = parent.add({ type = "sprite", sprite = icon, resize_to_sprite = false })
     sprite.style.size = size
     sprite.style.stretch_image_to_widget_size = true
-    return true
+    return sprite
   end
-  return false
 end
 
 --- @return LuaGuiElement
@@ -198,7 +177,7 @@ end
 --- @field unlocked boolean
 --- @field right boolean
 --- @field bottom boolean
---- @field labels LuaGuiElement[]
+--- @field cells PanelCell[]
 
 --- @param build PanelBuild
 local function add_horizontal_line(parent, rows, build, first)
@@ -233,16 +212,16 @@ local function add_horizontal_line(parent, rows, build, first)
     label.style.horizontal_align = "center"
   end
   for _, row in pairs(rows) do
-    local cell = inner.add({ type = "frame", style = "shallow_frame", tooltip = row.tooltip })
+    local cell = inner.add({ type = "frame", style = "shallow_frame" })
     cell.style.height = constants.cell_height
-    add_icon(cell, row.icon, 24)
-    local label = cell.add({ type = "label", style = "semibold_label", tooltip = row.tooltip })
+    local sprite = add_icon(cell, row.icon, 24)
+    local label = cell.add({ type = "label", style = "semibold_label" })
     if row.own_width then
       label.style.maximal_width = row.width
     else
       label.style.width = row.width
     end
-    build.labels[#build.labels + 1] = label
+    build.cells[#build.cells + 1] = { label = label, sprite = sprite, icon = row.icon, hints = { cell, label } }
   end
   if outer_handle and not build.right then
     add_outer_handle()
@@ -250,11 +229,13 @@ local function add_horizontal_line(parent, rows, build, first)
 end
 
 --- @param build PanelBuild
-local function add_vertical_panel(parent, rows, build)
+--- @param columns PanelColumns
+local function add_vertical_panel(parent, rows, build, columns)
+  local width = columns.width * columns.count
   local outer = parent.add({ type = "frame", style = "non_draggable_frame", direction = "vertical" })
   local function add_outer_handle(margin)
     local handle = add_handle(outer, build.window)
-    handle.style.width = constants.vertical_width
+    handle.style.width = width
     handle.style.height = constants.handle_size
     handle.style[margin] = 4
   end
@@ -264,11 +245,11 @@ local function add_vertical_panel(parent, rows, build)
   end
 
   local inner = outer.add({ type = "frame", style = "inside_shallow_frame", direction = "vertical" })
-  inner.style.width = constants.vertical_width
+  inner.style.width = width
   inner.style.horizontally_stretchable = false
   if build.header_width then
     local header = inner.add({ type = "frame", style = "subheader_frame" })
-    header.style.width = constants.vertical_width
+    header.style.width = width
     header.style.horizontally_stretchable = false
     header.add({
       type = "label",
@@ -289,24 +270,36 @@ local function add_vertical_panel(parent, rows, build)
     end
   end
 
-  local rows_table = inner.add({ type = "table", style = "bordered_table", column_count = 3 })
-  rows_table.style.column_alignments[3] = "right"
-  for _, row in pairs(rows) do
-    if not add_icon(rows_table, row.icon, 20) then
+  local body = inner
+  if columns.count > 1 then
+    body = inner.add({ type = "flow", direction = "horizontal" })
+    body.style.horizontal_spacing = 0
+  end
+  local rows_table
+  for i, row in ipairs(rows) do
+    if (i - 1) % columns.rows == 0 then
+      rows_table = body.add({ type = "table", style = "bordered_table", column_count = 3 })
+      rows_table.style.column_alignments[3] = "right"
+      if columns.count > 1 then
+        rows_table.style.width = columns.width
+      end
+    end
+    local sprite = add_icon(rows_table, row.icon, 20)
+    if not sprite then
       rows_table.add({ type = "empty-widget" })
     end
-    local name = rows_table.add({
-      type = "label",
-      style = "caption_label",
-      caption = row.name or "",
-      tooltip = row.tooltip,
-    })
-    name.style.width = constants.vertical_name_width
-    local value = rows_table.add({ type = "label", style = "semibold_label", tooltip = row.tooltip })
-    value.style.width = constants.vertical_value_width
+    local name = rows_table.add({ type = "label", style = "caption_label", caption = row.name or "" })
+    name.style.width = columns.name_width
+    local value = rows_table.add({ type = "label", style = "semibold_label" })
+    value.style.width = columns.value_width
     value.style.horizontal_align = "right"
-    -- Without a name, the text is in the column for names, because that is the widest one
-    build.labels[#build.labels + 1] = row.name and value or name
+    build.cells[#build.cells + 1] = {
+      -- Without a name, the text is in the column for names, because that is the widest one
+      label = row.name and value or name,
+      sprite = sprite,
+      icon = row.icon,
+      hints = { name, value },
+    }
   end
   if outer_handle and not build.bottom then
     add_outer_handle("top_margin")
@@ -335,7 +328,8 @@ local function destroy_window(panel)
   end
   panel.window = nil
   panel.key = nil
-  panel.labels = nil
+  panel.cells = nil
+  panel.labels = nil -- Of 1.2.1 and older
   panel.shown_values = nil
   panel.frame = nil
   panel.location = nil
@@ -424,14 +418,47 @@ local function update_visibility(player, player_table, panel)
   end
 end
 
---- @param entry { group: StatsGroup, panel: DashboardPanel, rows: DashboardRow[], network_key: string?, available_width: double }
+--- @param context MetricsContext
+--- @param shown PanelCell
+--- @param row DashboardRow
+local function update_cell(context, shown, row)
+  if shown.value ~= row.value_key then
+    shown.value = row.value_key
+    shown.label.caption = row.value
+  end
+  local alert = row.alert or false
+  if shown.alert ~= alert then
+    shown.alert = alert
+    shown.label.style.font_color = alert and alert_color or normal_color
+  end
+  if shown.icon ~= row.icon and shown.sprite and helpers.is_valid_sprite_path(row.icon) then
+    shown.icon = row.icon
+    shown.sprite.sprite = row.icon
+  end
+  if shown.tooltip ~= row.tooltip_key then
+    shown.tooltip = row.tooltip_key
+    local tooltip = row.tooltip or tooltips.get(context, row.cell, row.record)
+    for _, element in pairs(shown.hints) do
+      element.tooltip = tooltip
+    end
+  end
+end
+
+--- @class DashboardEntry
+--- @field group StatsGroup
+--- @field panel DashboardPanel
+--- @field rows DashboardRow[]
+--- @field available PanelSize
+
+--- @param context MetricsContext
+--- @param entry DashboardEntry
 --- @return boolean rebuilt
-local function update_panel(player, player_table, entry, area)
-  local settings = player_table.settings
+local function update_panel(context, entry, area)
+  local player, player_table, settings = context.player, context.player_table, context.settings
   local group, panel, rows = entry.group, entry.panel, entry.rows
   local header_width = panel_layout.get_header_width(settings, group)
   local vertical = panel.layout == "vertical"
-  local size = panel_layout.get_size(rows, vertical, header_width, entry.available_width)
+  local size, columns = panel_layout.get_size(rows, vertical, header_width, entry.available)
   local x, y, right, bottom = panel_layout.get_position(panel, area, size)
   local valid = panel.window and panel.window.valid
   local moving = valid and is_moving(panel)
@@ -446,8 +473,8 @@ local function update_panel(player, player_table, entry, area)
     tostring(settings.show_group_headers),
     tostring(right),
     tostring(bottom),
-    math.floor(entry.available_width),
-    entry.network_key or "",
+    math.floor(entry.available.width),
+    columns and table.concat({ columns.count, columns.rows, columns.width }, "/") or "",
   }
   for _, row in pairs(rows) do
     key[#key + 1] = row.key
@@ -459,8 +486,7 @@ local function update_panel(player, player_table, entry, area)
     panel.frame = get_frame(settings, size, vertical, right, bottom)
     panel.window = add_window(player, group, settings, panel.frame)
     panel.key = key
-    panel.labels = {}
-    panel.shown_values = {}
+    panel.cells = {}
     --- @type PanelBuild
     local build = {
       window = panel.window,
@@ -469,28 +495,22 @@ local function update_panel(player, player_table, entry, area)
       unlocked = not settings.lock_position,
       right = right,
       bottom = bottom,
-      labels = panel.labels,
+      cells = panel.cells,
     }
     if vertical then
-      add_vertical_panel(panel.window, rows, build)
+      add_vertical_panel(panel.window, rows, build, columns)
     else
       local flow = panel.window.add({ type = "flow", direction = "vertical" })
       flow.style.vertical_spacing = 0
       flow.style.horizontal_align = right and "right" or "left"
-      for i, line in pairs(panel_layout.split_rows(rows, header_width, entry.available_width)) do
+      for i, line in pairs(panel_layout.split_rows(rows, header_width, entry.available.width)) do
         add_horizontal_line(flow, line, build, i == 1)
       end
     end
   end
 
-  for i, row in pairs(rows) do
-    local shown = serpent.line(row.value)
-    if panel.shown_values[i] ~= shown then
-      panel.shown_values[i] = shown
-      local label = panel.labels[i]
-      label.caption = row.value
-      label.style.font_color = row.alert and alert_color or normal_color
-    end
+  for i, row in ipairs(rows) do
+    update_cell(context, panel.cells[i], row)
   end
 
   panel.shown_size = size
@@ -522,12 +542,16 @@ local function raise_cascade(entries, area)
 end
 
 --- Determines the size with every selected stat. Only the settings change this size, or a stat that another mod adds.
+--- @param context MetricsContext
 --- @param panel DashboardPanel
 --- @param rows DashboardRow[]
-local function update_size(settings, group, panel, rows, available_width)
+--- @param available PanelSize
+local function update_size(context, group, panel, rows, available)
+  local settings = context.settings
+  local group_cells = cells.get(context.player.index, context.player_table, group)
   local structure = { panel.layout, tostring(settings.show_group_headers) }
-  for _, stat in pairs(group.stats) do
-    structure[#structure + 1] = settings["show_" .. stat.name] and stat.name or nil
+  for _, cell in ipairs(group_cells) do
+    structure[#structure + 1] = cell.key
   end
   structure = table.concat(structure, ",")
   local external_rows = dashboard.count_external_rows(rows)
@@ -538,10 +562,10 @@ local function update_size(settings, group, panel, rows, available_width)
   panel.external_rows = external_rows
   panel.structure = structure .. "+" .. external_rows
   panel.size = panel_layout.get_size(
-    dashboard.get_reserved_rows(settings, group, external_rows),
+    get_reserved_rows(group_cells, external_rows),
     panel.layout == "vertical",
     panel_layout.get_header_width(settings, group),
-    available_width
+    available
   )
 end
 
@@ -582,7 +606,6 @@ end
 --- @param cache table? Results that are shared between the players during one update
 --- @return boolean changed Whether a panel is now in front of the other windows
 function dashboard.update(player, player_table, cache)
-  cache = cache or {}
   local settings = player_table.settings
   if not settings.show_dashboard or player.controller_type == defines.controllers.cutscene then
     dashboard.destroy(player_table)
@@ -593,29 +616,28 @@ function dashboard.update(player, player_table, cache)
   local area = panel_layout.get_area(player, player_table)
   player_table.hovering = is_hovering(player, player_table)
 
+  local context = metrics.get_context(player, player_table, cache)
   local entries = {}
   for _, group in pairs(groups) do
     local panel = panels[group.name]
-    local rows, network_key = dashboard.get_rows(player, player_table, group, cache)
-    panel.enabled = dashboard.is_enabled(settings, group)
+    local rows = dashboard.get_rows(context, group)
+    panel.enabled = dashboard.is_enabled(player, player_table, group)
     panel.position = settings.positions[group.name]
     panel.layout = settings.layouts[group.name]
-    -- The player decides what a moved panel can cover
-    local available_width = panel.placement and area.screen_width or area.regions[panel.position].width
+    local available = panel_layout.get_available_size(panel, area)
     if panel.enabled then
-      update_size(settings, group, panel, rows, available_width)
+      update_size(context, group, panel, rows, available)
     end
     if #rows == 0 then
       destroy_window(panel)
     else
-      entries[#entries + 1] =
-        { group = group, panel = panel, rows = rows, network_key = network_key, available_width = available_width }
+      entries[#entries + 1] = { group = group, panel = panel, rows = rows, available = available }
     end
   end
   local changed = panel_layout.arrange(player_table, panels, area)
 
   for _, entry in pairs(entries) do
-    changed = update_panel(player, player_table, entry, area) or changed
+    changed = update_panel(context, entry, area) or changed
   end
   if changed then
     raise_cascade(entries, area)

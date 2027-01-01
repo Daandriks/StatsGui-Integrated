@@ -1,5 +1,6 @@
 local constants = require("constants")
 
+local cells = require("scripts.cells")
 local dashboard = require("scripts.dashboard")
 local dashboard_migration = require("scripts.dashboard-migration")
 local electric_network = require("scripts.electric-network")
@@ -8,6 +9,7 @@ local panel_layout = require("scripts.panel-layout")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
 local quick_settings = require("scripts.quick-settings")
+local surfaces = require("scripts.surfaces")
 
 --- @param player_index uint
 --- @return LuaPlayer?
@@ -53,7 +55,6 @@ script.on_init(function()
   storage.main_networks = {}
   storage.players = {}
   storage.research_progress_samples = {}
-  storage.research_progress_strings = {}
   storage.surface_bounds = {}
   for i, player in pairs(game.players) do
     player_data.init(i)
@@ -66,6 +67,7 @@ end)
 script.on_configuration_changed(function()
   storage.main_networks = storage.main_networks or {}
   storage.research_progress_samples = {}
+  storage.research_progress_strings = nil
   storage.surface_bounds = storage.surface_bounds or {}
   for i, player in pairs(game.players) do
     local player_table = storage.players[i]
@@ -109,10 +111,11 @@ script.on_event({
 
 -- SURFACES AND FORCES
 
-script.on_event(defines.events.on_chunk_generated, electric_network.on_chunk_generated)
+script.on_event(defines.events.on_chunk_generated, surfaces.on_chunk_generated)
 
 script.on_event(defines.events.on_surface_deleted, function(e)
   electric_network.on_surface_deleted(e.surface_index)
+  surfaces.on_surface_deleted(e.surface_index)
 end)
 
 script.on_event(defines.events.on_forces_merged, function(e)
@@ -179,8 +182,7 @@ script.on_nth_tick(60, function()
   local cache, checked = {}, {}
   for _, player in pairs(game.connected_players) do
     local player_table = storage.players[player.index]
-    local settings = player_table.settings
-    if settings.show_dashboard and settings.electric_network then
+    if cells.get_needs(player.index, player_table).electric then
       -- once per surface, and not for players who selected a network themselves
       local force, surface = player.force, player.surface
       local key = force.index .. "/" .. surface.index
@@ -332,7 +334,7 @@ remote.add_interface("StatsGui", {
   end,
   add_sensor = function(interface, func)
     -- create a dummy function that calls the specified remote interface and returns what it returns
-    external_sensors[#external_sensors + 1] = function(player)
+    external_sensors.list[#external_sensors.list + 1] = function(player)
       return remote.call(interface, func, player)
     end
   end,

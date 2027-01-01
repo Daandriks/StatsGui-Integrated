@@ -85,12 +85,71 @@ function panel_layout.split_rows(rows, header_width, available_width)
   return lines
 end
 
---- @return PanelSize size Without a handle outside of the panel
-function panel_layout.get_size(rows, vertical, header_width, available_width)
-  if vertical then
-    return { width = constants.vertical_width + 24, height = 24 + 32 * #rows + (header_width and 36 or 0) }
+--- @class PanelColumns The columns of the vertical layout
+--- @field count uint
+--- @field rows uint Number of rows in each column
+--- @field width uint Width of one column
+--- @field name_width uint
+--- @field value_width uint
+
+--- As many rows below each other as the screen has space for. Names get the width that they need, if there is space for it.
+--- @param rows { name_width: uint?, value_width: uint? }[]
+--- @param header_height uint
+--- @param available PanelSize
+--- @return PanelColumns
+local function get_columns(rows, header_height, available)
+  local name_width, value_width = constants.vertical_name_width, constants.vertical_value_width
+  for _, row in pairs(rows) do
+    name_width = math.max(name_width, row.name_width or 0)
+    value_width = math.max(value_width, row.value_width or 0)
   end
-  local lines, width = panel_layout.split_rows(rows, header_width, available_width), 0
+  local other_width = constants.vertical_width - constants.vertical_name_width - constants.vertical_value_width
+  local min_width = other_width + constants.vertical_name_width + value_width
+  local space = available.width - constants.vertical_padding
+  local max_rows = math.floor((available.height - constants.vertical_padding - header_height) / constants.row_height)
+  max_rows = math.max(constants.vertical_min_rows, max_rows)
+  local count = math.ceil(#rows / max_rows)
+  count = math.max(1, math.min(count, math.floor(space / min_width)))
+  if count > 1 or name_width > constants.vertical_name_width then
+    local max_name_width = math.floor(space / count) - other_width - value_width
+    name_width = math.max(constants.vertical_name_width, math.min(name_width, max_name_width))
+  end
+  return {
+    count = count,
+    rows = math.max(1, math.ceil(#rows / count)),
+    width = other_width + name_width + value_width,
+    name_width = name_width,
+    value_width = value_width,
+  }
+end
+
+--- The space that a panel can use without covering the interface of the game.
+--- @param panel DashboardPanel
+--- @param area PanelArea
+--- @return PanelSize
+function panel_layout.get_available_size(panel, area)
+  if panel.placement then
+    -- The player decides what a moved panel can cover
+    return { width = area.screen_width, height = area.screen_height - constants.quickbar_height }
+  end
+  local region = area.regions[panel.position]
+  return { width = region.width, height = region.height - constants.quickbar_height }
+end
+
+--- @param available PanelSize
+--- @return PanelSize size Without a handle outside of the panel
+--- @return PanelColumns? columns Only for the vertical layout
+function panel_layout.get_size(rows, vertical, header_width, available)
+  if vertical then
+    local header_height = header_width and constants.vertical_header_height or 0
+    local columns = get_columns(rows, header_height, available)
+    return {
+      width = columns.width * columns.count + constants.vertical_padding,
+      height = constants.vertical_padding + constants.row_height * columns.rows + header_height,
+    },
+      columns
+  end
+  local lines, width = panel_layout.split_rows(rows, header_width, available.width), 0
   for i, line in pairs(lines) do
     width = math.max(width, get_line_width(line, i == 1 and header_width or nil))
   end

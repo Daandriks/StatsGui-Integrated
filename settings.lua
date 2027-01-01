@@ -102,6 +102,15 @@ for i, group in ipairs(groups) do
     },
   })
   for j, stat in ipairs(group.stats) do
-    add_bool_setting("statsgui-show-sensor-" .. stat.name, stat.enabled, string.format("%s-%02d", order, j))
+    data:extend({
+      {
+        type = "bool-setting",
+        name = "statsgui-show-sensor-" .. stat.name,
+        setting_type = "runtime-per-user",
+        default_value = stat.enabled,
+        localised_description = { stat.label .. "-tooltip" },
+        order = string.format("%s-%02d", order, j),
+      },
+    })
   end
 end

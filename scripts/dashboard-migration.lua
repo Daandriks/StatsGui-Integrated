@@ -7,6 +7,7 @@ local constants = require("constants")
 local groups = require("groups")
 
 local dashboard = require("scripts.dashboard")
+local metrics = require("scripts.metrics")
 local panel_layout = require("scripts.panel-layout")
 
 --- Size of the handle in the window of 1.1.0, which was at the left or at the top of the first group
@@ -26,8 +27,11 @@ local old_line_height = constants.line_height - 1
 local function get_visible_groups(player, player_table, layout, available_width)
   local settings = player_table.settings
   local visible = {}
+  -- These versions had one column for each group
+  local available = { width = available_width, height = math.huge }
+  local context = metrics.get_context(player, player_table)
   for _, group in pairs(groups) do
-    local rows = dashboard.get_rows(player, player_table, group, {})
+    local rows = dashboard.get_rows(context, group)
     if #rows > 0 then
       visible[#visible + 1] = { group = group, rows = rows }
     end
@@ -40,8 +44,8 @@ local function get_visible_groups(player, player_table, layout, available_width)
     local old_header_width = #visible > 1 and header_width or nil
     result[i] = {
       name = entry.group.name,
-      old = panel_layout.get_size(entry.rows, vertical, old_header_width, available_width),
-      new = panel_layout.get_size(entry.rows, vertical, header_width, available_width),
+      old = panel_layout.get_size(entry.rows, vertical, old_header_width, available),
+      new = panel_layout.get_size(entry.rows, vertical, header_width, available),
     }
   end
   return result
@@ -126,14 +130,14 @@ local function migrate_window_placement(player, player_table, panels, layout)
 end
 
 --- Adds the default position to the slots of 1.2.0.
-local function migrate_slots(player_table, position)
+local function migrate_slots(player, player_table, position)
   player_table.environment = nil
   for _, group in pairs(groups) do
     local panel = player_table.panels[group.name]
     if panel then
       panel.rank = nil
       -- A hidden group does not keep its slot anymore
-      local enabled = dashboard.is_enabled(player_table.settings, group)
+      local enabled = dashboard.is_enabled(player, player_table, group)
       for context, slot in pairs(panel.slots) do
         slot.region = position
         panel.slots[context] = enabled and slot or nil
@@ -149,7 +153,7 @@ function dashboard_migration.migrate(player, player_table)
   local layout = player.mod_settings["statsgui-layout"].value --[[@as string]]
   local position = player.mod_settings["statsgui-position"].value == "left" and "left-side" or "top-right"
   if player_table.panels then
-    migrate_slots(player_table, position)
+    migrate_slots(player, player_table, position)
     return
   end
   local panels = {}

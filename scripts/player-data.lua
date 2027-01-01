@@ -2,6 +2,8 @@ local player_data = {}
 
 local groups = require("groups")
 
+local cells = require("scripts.cells")
+
 function player_data.init(player_index)
   storage.players[player_index] = {
     settings = {},
@@ -61,6 +63,7 @@ function player_data.migrate_stats_window(player_table)
   player_table.networks = player_table.networks or {}
 end
 
+--- @param player LuaPlayer
 function player_data.update_settings(player, player_table)
   local mod_settings = player.mod_settings
   local settings = {
@@ -70,27 +73,23 @@ function player_data.update_settings(player, player_table)
     lock_position = mod_settings["statsgui-lock-position"].value,
     show_dashboard = mod_settings["statsgui-show-dashboard"].value,
     show_group_headers = mod_settings["statsgui-show-group-headers"].value,
-    -- Whether a visible group needs an electric network
-    electric_network = false,
+    playtime_in_days = mod_settings["statsgui-show-playtime-in-days"].value,
     groups = {},
     layouts = {},
     positions = {},
   }
 
   for _, group in pairs(groups) do
-    local shown = mod_settings["statsgui-show-group-" .. group.name].value
-    settings.groups[group.name] = shown
+    settings.groups[group.name] = mod_settings["statsgui-show-group-" .. group.name].value
     settings.layouts[group.name] = mod_settings["statsgui-panel-layout-" .. group.name].value
     settings.positions[group.name] = mod_settings["statsgui-panel-position-" .. group.name].value
-    if shown and group.electric_network then
-      settings.electric_network = true
-    end
     for _, stat in pairs(group.stats) do
       settings["show_" .. stat.name] = mod_settings["statsgui-show-sensor-" .. stat.name].value
     end
   end
 
   player_table.settings = settings
+  cells.invalidate(player.index, player_table)
 end
 
 return player_data

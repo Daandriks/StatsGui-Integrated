@@ -11,6 +11,8 @@ local electric_network = {}
 
 local constants = require("constants")
 
+local surfaces = require("scripts.surfaces")
+
 --- @class NetworkSelection
 --- @field surface_index uint
 --- @field position MapPosition? Position of the pole, `nil` for the network of a space platform
@@ -124,36 +126,6 @@ local function get_main(force, surface)
   return sub_network, main
 end
 
---- @param area BoundingBox
-local function extend_bounds(bounds, area)
-  bounds.left = math.min(bounds.left, area.left_top.x)
-  bounds.top = math.min(bounds.top, area.left_top.y)
-  bounds.right = math.max(bounds.right, area.right_bottom.x)
-  bounds.bottom = math.max(bounds.bottom, area.right_bottom.y)
-end
-
---- The generated part of the surface. Going through all chunks is expensive on large maps, so that is only done once.
---- @param surface LuaSurface
-local function get_bounds(surface)
-  local bounds = storage.surface_bounds[surface.index]
-  if not bounds then
-    bounds = { left = 0, top = 0, right = 0, bottom = 0 }
-    for chunk in surface.get_chunks() do
-      extend_bounds(bounds, chunk.area)
-    end
-    storage.surface_bounds[surface.index] = bounds
-  end
-  return bounds
-end
-
---- @param e EventData.on_chunk_generated
-function electric_network.on_chunk_generated(e)
-  local bounds = storage.surface_bounds[e.surface.index]
-  if bounds then
-    extend_bounds(bounds, e.area)
-  end
-end
-
 --- @param main MainNetwork
 --- @param sub_network LuaElectricSubNetwork
 --- @param pole LuaEntity? In the network with the highest consumption
@@ -203,11 +175,11 @@ function electric_network.check_main(force, surface)
     if game.tick < main.next_check then
       return
     end
-    main.scan = { seen = {}, left = get_bounds(surface).left }
+    main.scan = { seen = {}, left = surfaces.get_bounds(surface).left }
     return
   end
 
-  local bounds = get_bounds(surface)
+  local bounds = surfaces.get_bounds(surface)
   if scan.left < bounds.right then
     local right = scan.left + constants.network_check_width
     add_poles(scan, get_poles(force, surface, { { scan.left, bounds.top }, { right, bounds.bottom } }))
@@ -278,25 +250,12 @@ end
 
 --- Surface indexes can be reused, so nothing of a deleted surface may be kept.
 function electric_network.on_surface_deleted(surface_index)
-  storage.surface_bounds[surface_index] = nil
   for _, mains in pairs(storage.main_networks) do
     mains[surface_index] = nil
   end
   for _, player_table in pairs(storage.players) do
     player_table.networks[surface_index] = nil
   end
-end
-
---- @param surface LuaSurface
---- @return LocalisedString
-local function get_surface_name(surface)
-  if surface.platform then
-    return surface.platform.name
-  end
-  if surface.planet then
-    return surface.planet.prototype.localised_name
-  end
-  return surface.localised_name or surface.name
 end
 
 --- @param player LuaPlayer
@@ -308,7 +267,7 @@ end
 --- @return string key Changes together with the caption and the tooltip
 function electric_network.describe(player, sub_network, selection, automatic)
   local surface = player.surface
-  local name = get_surface_name(surface)
+  local name = surfaces.get_name(surface)
   if not sub_network then
     return { "statsgui.network-none", name },
       { automatic and "statsgui.no-network-tooltip" or "statsgui.network-lost-tooltip" },

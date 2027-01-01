@@ -7,8 +7,10 @@ local mod_gui = require("__core__.lualib.mod-gui")
 local constants = require("constants")
 local groups = require("groups")
 
+local cells = require("scripts.cells")
 local electric_network = require("scripts.electric-network")
 local panel_layout = require("scripts.panel-layout")
+local tooltips = require("scripts.tooltips")
 
 --- @param player LuaPlayer
 function quick_settings.add_button(player)
@@ -175,9 +177,10 @@ local function add_group_details(parent, player, player_table, group)
   })
   add_line(body)
   for _, stat in pairs(group.stats) do
-    add_setting(body, player, "show-sensor-" .. stat.name, { stat.label }, nil, enabled)
+    local caption = { "", { stat.label }, " [img=info]" }
+    add_setting(body, player, "show-sensor-" .. stat.name, caption, nil, enabled, tooltips.describe(stat))
   end
-  if group.electric_network then
+  if group.name == "electricity" then
     add_line(body)
     add_network(body, player, player_table, enabled)
   end
@@ -348,11 +351,11 @@ end
 
 --- Shows the current network after it changed, for example because the player went to another surface.
 function quick_settings.update_network(player, player_table)
-  if not is_open(player_table) or not player_table.settings.electric_network then
+  if not is_open(player_table) or not cells.get_needs(player.index, player_table).electric then
     return
   end
   local group = get_group(player_table.quick_settings_category)
-  if not group or not group.electric_network then
+  if not group or group.name ~= "electricity" then
     return
   end
   local _, _, key = electric_network.describe(player, electric_network.get(player, player_table))

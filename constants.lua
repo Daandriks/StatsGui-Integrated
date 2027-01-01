@@ -49,6 +49,11 @@ constants.line_height = constants.cell_height + 18
 constants.vertical_width = 322
 constants.vertical_name_width = 140
 constants.vertical_value_width = 110
+constants.vertical_padding = 24
+constants.vertical_header_height = 36
+constants.row_height = 32
+-- Rows in the vertical layout that are always below each other, also if the screen is not high enough
+constants.vertical_min_rows = 8
 -- Width of a value of another mod in the horizontal layout
 constants.external_width = 160
 -- The window of a panel is a multiple of this size, which is a whole number of pixels with every GUI scale of Factorio
