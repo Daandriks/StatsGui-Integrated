@@ -75,6 +75,7 @@ Other mods can add custom sensors via the same `StatsGui` remote interface as th
 - A panel can cover a window of another mod that was already open.
 - Moving, hiding or changing a panel never moves the others, so this can leave a gap. "Reset all layouts" closes it.
 - On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
+- A save that was saved with version 1.2.0 cannot be used with an older version of this mod.
 - The new texts of this fork are only available in English.
 
 ## Credits and development

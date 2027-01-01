@@ -4,18 +4,18 @@ The texts and choices for the page of this mod on the Factorio Mod Portal.
 
 | Field | Value |
 |---|---|
-| File | `build/StatsGui-Integrated_1.1.0.zip` |
+| File | `build/StatsGui-Integrated_1.2.0.zip` |
 | Title | Stats GUI Integrated |
 | Category | Utilities |
 | Tags | None, no existing tag fits |
 | License | MIT |
 | Source URL | https://github.com/Daandriks/StatsGui-Integrated |
 | Homepage | https://github.com/Daandriks/StatsGui-Integrated |
-| Images | The files in `docs/screenshots`, in order. These replace the six images of 1.0.0 |
+| Images | The files in `docs/screenshots`, in order. These replace the six images of 1.1.0 |
 
 ## Summary
 
-Displays various statistics, such as evolution, playtime, electricity, and more, in a movable dashboard that uses Factorio's own interface style. Fork of Stats GUI by raiguard.
+Displays various statistics, such as evolution, playtime, electricity, and more, in movable panels that use Factorio's own interface style. Fork of Stats GUI by raiguard.
 
 ## Description
 
@@ -23,13 +23,13 @@ Everything below this line is the description.
 
 ---
 
-Shows various statistics in a movable dashboard that uses Factorio's own interface style.
+Shows various statistics in movable panels that use Factorio's own interface style.
 
 This is a fork of [Stats GUI](https://mods.factorio.com/mod/StatsGui) by raiguard. The statistics, their calculations and the translations come from the original mod. This fork is maintained separately, so please report problems with it [here](https://github.com/Daandriks/StatsGui-Integrated/issues) and not to raiguard.
 
 ## Statistics
 
-The statistics are divided into groups. Each group and each statistic can be turned on or off per player.
+The statistics are divided into groups. Each group has its own panel, which can be moved, laid out and hidden without affecting the others. Each group and each statistic can be turned on or off per player.
 
 **General**
 
@@ -50,14 +50,19 @@ The statistics are divided into groups. Each group and each statistic can be tur
 
 ## Quick settings
 
-The button with the bar chart in the mod button bar opens Quick settings. It changes the same settings as Factorio's own mod settings window. "Reset layout" restores the default layout and position, and does not change the selected statistics.
+The button with the bar chart in the mod button bar opens Quick settings. It changes the same settings as Factorio's own mod settings window.
+
+- **Dashboard**: the settings for all panels, and "Reset all layouts".
+- **General, Electricity**: the statistics and the layout of that group, and "Reset layout" for only that group.
+
+Resetting restores the default layout and position. It does not change the selected statistics or "Lock position".
 
 ## Electric networks
 
 The electricity stats are about the planet or space platform that you are viewing, also in remote view.
 
 - **Automatic** (default): the mod monitors the network with the highest power consumption. It keeps that network during outages and production stops, and only changes it if the network disappears or if another network becomes more than twice as large.
-- **Selected by you**: click "Select network" in Quick settings and then an electric pole. On a space platform, open the electric network from the hub. The mod never replaces a network that you selected. If it no longer exists, the dashboard shows "Network not found".
+- **Selected by you**: click "Select network" in Quick settings and then an electric pole. On a space platform, open the electric network from the hub. The mod never replaces a network that you selected. If it no longer exists, the panel shows "Network not found".
 
 Your choice is remembered for each surface. Turn on "Select automatically" in Quick settings to go back. The tooltips of the electricity stats show which network is monitored.
 
@@ -66,10 +71,11 @@ Your choice is remembered for each surface. Turn on "Select automatically" in Qu
 All settings are per player.
 
 - **Show dashboard**
-- **Position**: `Right` (default) puts the dashboard at the top right, next to the minimap. `Left` puts it at the top left, below the mod button bar.
-- **Lock position**: turn this off to move the dashboard by its handle. The position is stored in the save.
-- **Layout**: `Horizontal` (default) or `Vertical`. Groups that do not fit next to each other are placed below each other.
-- **Show group headers**: only used when more than one group is visible.
+- **Position**: the place of panels that you have not moved. `Right` (default) is at the top right, next to the minimap. `Left` is at the top left, below the mod button bar.
+- **Lock position**: turn this off to move each panel by its handle. The positions are stored in the save.
+- **Default layout**: `Horizontal` (default) or `Vertical`, for every group that does not have its own layout.
+- **General layout, Electricity layout**: the layout of one group.
+- **Show group headers**: shows the name of the group in each panel.
 - **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used at the default position at the top right, off by default.
 - **Adjust for clock**: the same for Factorio's clock, off by default.
 - **Show playtime in days**
@@ -81,6 +87,10 @@ This mod never changes Factorio's own FPS/UPS indicator. At the top right, the s
 - **Hide it** for a calmer interface: press F4 to open Factorio's debug settings, uncheck `show-fps` on the `Always` tab, and press F4 again to close them.
 - **Keep it visible**: turn on "Adjust for FPS/UPS indicator" in the settings of this mod.
 
+## Updating from 1.1.0
+
+Every group gets its own panel and keeps the place and layout that it had. Use "Reset all layouts" in Quick settings for the new default layout. Make a copy of your save first if you may want to go back to 1.1.0.
+
 ## Switching from Stats GUI
 
 The two mods cannot be enabled at the same time, so disable Stats GUI first. The old "single line" setting is carried over to the new layout setting in existing saves.
@@ -91,7 +101,10 @@ Mods that add their own statistics to Stats GUI through its `StatsGui` remote in
 
 - Settings that you change in Quick settings are stored in the save, not in the settings of new games.
 - The mod checks for a larger network every five minutes, so a change of the main network can take a while.
-- The dashboard can cover a window of another mod that was already open.
+- A panel can cover a window of another mod that was already open.
+- Moving, hiding or changing a panel never moves the others, so this can leave a gap. "Reset all layouts" closes it.
+- On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
+- A save that was saved with version 1.2.0 cannot be used with an older version of this mod.
 - The new texts of this fork are only available in English.
 - Multiplayer was tested on a local server with one connected player, not yet with several real players at once.
 
