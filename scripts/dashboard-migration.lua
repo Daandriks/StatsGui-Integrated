@@ -121,7 +121,9 @@ local function migrate_placement(player, player_table, panels)
     -- A single group gets a header. Keep the values at their place if the panel is at the right.
     x = window_x + x + (placement.right and entry.old.width - entry.new.width or 0)
     local y = window_y + entry.y + (placement.bottom and entry.old.height - entry.new.height or 0)
-    panels[entry.name].placement = panel_layout.get_placement(player, x, y, entry.new)
+    -- The same edges for every group, so that the groups stay next to each other on another screen
+    panels[entry.name].placement =
+      panel_layout.get_placement(player, x, y, entry.new, placement.right == true, placement.bottom == true)
     panels[entry.name].layout = settings.layout
   end
 end

@@ -185,14 +185,21 @@ function panel_layout.get_position(player, panel, area, size)
   return x, y, place.right, place.bottom
 end
 
---- Describes a position as the distance to the nearest edges, so that it stays valid on another screen.
+--- Describes a position as the distance to the edges of the screen, so that it stays valid on another screen.
 --- @param size PanelSize
+--- @param right boolean? The nearest edge by default
+--- @param bottom boolean? The nearest edge by default
 --- @return PanelPlacement
-function panel_layout.get_placement(player, x, y, size)
+function panel_layout.get_placement(player, x, y, size, right, bottom)
   local screen_width, screen_height = panel_layout.get_screen_size(player)
   local max_x, max_y = screen_width - size.width, screen_height - size.height
   x, y = clamp(x, max_x), clamp(y, max_y)
-  local right, bottom = max_x - x < x, max_y - y < y
+  if right == nil then
+    right = max_x - x < x
+  end
+  if bottom == nil then
+    bottom = max_y - y < y
+  end
   return { x = right and max_x - x or x, y = bottom and max_y - y or y, right = right, bottom = bottom }
 end
 
