@@ -6,6 +6,7 @@ local dashboard = require("scripts.dashboard")
 local dashboard_migration = require("scripts.dashboard-migration")
 local electric_network = require("scripts.electric-network")
 local external_sensors = require("scripts.external-sensors")
+local logistic_network = require("scripts.logistic-network")
 local panel_layout = require("scripts.panel-layout")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
@@ -56,6 +57,7 @@ end
 -- BOOTSTRAP
 
 script.on_init(function()
+  storage.main_logistic_networks = {}
   storage.main_networks = {}
   storage.players = {}
   storage.research_progress_samples = {}
@@ -73,6 +75,7 @@ end)
 script.on_load(scan.register)
 
 script.on_configuration_changed(function()
+  storage.main_logistic_networks = storage.main_logistic_networks or {}
   storage.main_networks = storage.main_networks or {}
   storage.research_progress_samples = {}
   storage.research_progress_strings = nil
@@ -146,19 +149,26 @@ script.on_event({
   counters.on_research_changed(e.force)
 end)
 
+-- PRODUCTION
+
+script.on_event(defines.events.on_rocket_launched, counters.on_rocket_launched)
+
 -- SURFACES AND FORCES
 
 script.on_event(defines.events.on_chunk_generated, surfaces.on_chunk_generated)
 
 script.on_event(defines.events.on_surface_deleted, function(e)
   electric_network.on_surface_deleted(e.surface_index)
+  logistic_network.on_surface_deleted(e.surface_index)
   scan.forget("surface_index", e.surface_index)
   surfaces.on_surface_deleted(e.surface_index)
 end)
 
 script.on_event(defines.events.on_forces_merged, function(e)
   storage.main_networks[e.source_index] = nil
+  storage.main_logistic_networks[e.source_index] = nil
   scan.forget("force_index", e.source_index)
+  counters.on_forces_merged(e)
 end)
 
 -- SETTINGS
@@ -280,13 +290,15 @@ local gui_actions = {
     refresh(player, player_table)
   end,
   ["automatic-network"] = function(player, player_table, element)
-    electric_network.set_automatic(player, player_table, element.state)
+    local network = element.tags.group == "logistics" and logistic_network or electric_network
+    network.set_automatic(player, player_table, element.state)
     refresh(player, player_table)
   end,
-  ["select-network"] = function(player, player_table)
+  ["select-network"] = function(player, player_table, element)
+    local logistic = element.tags.group == "logistics"
     quick_settings.close(player_table)
-    player_table.selecting_network = true
-    player.print({ "statsgui.select-network-hint" })
+    player_table.selecting_network = logistic and "logistic" or true
+    player.print({ logistic and "statsgui.select-logistic-network-hint" or "statsgui.select-network-hint" })
   end,
 }
 
@@ -337,7 +349,8 @@ script.on_event(defines.events.on_gui_selection_state_changed, function(e)
   on_gui_action(e, { ["drop-down"] = true })
 end)
 
---- Selects the network of the electric pole or space platform that the player opened after clicking "Select network".
+--- Selects the network of the electric pole, space platform or roboport that the player opened after clicking "Select
+--- network".
 --- @param e EventData.on_gui_opened
 local function select_network(player, player_table, e)
   local entity = e.gui_type == defines.gui_type.entity and e.entity
@@ -345,8 +358,14 @@ local function select_network(player, player_table, e)
     -- The network of a platform is opened from the hub
     return
   end
+  local logistic = player_table.selecting_network == "logistic"
   player_table.selecting_network = nil
-  if entity and entity.type == "electric-pole" then
+  if logistic then
+    if not (entity and entity.type == "roboport" and entity.force == player.force) then
+      return
+    end
+    logistic_network.select_roboport(player_table, entity)
+  elseif entity and entity.type == "electric-pole" then
     electric_network.select_pole(player_table, entity)
   elseif e.gui_type == defines.gui_type.global_electric_network then
     electric_network.select_surface(player_table, player.surface.index)

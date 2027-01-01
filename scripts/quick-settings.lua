@@ -7,8 +7,8 @@ local mod_gui = require("__core__.lualib.mod-gui")
 local constants = require("constants")
 local groups = require("groups")
 
-local cells = require("scripts.cells")
 local electric_network = require("scripts.electric-network")
+local logistic_network = require("scripts.logistic-network")
 local panel_layout = require("scripts.panel-layout")
 local selection_settings = require("scripts.selection-settings")
 local tooltips = require("scripts.tooltips")
@@ -109,15 +109,22 @@ local function add_dashboard_details(parent, player)
   add_button(body, "reset-all-layouts").style.top_margin = 4
 end
 
+--- The groups of which the player can select the network
+local networks = {
+  electricity = { module = electric_network, locale = "" },
+  logistics = { module = logistic_network, locale = "logistic-" },
+}
+
 --- @param enabled boolean Whether the group is shown
-local function add_network(parent, player, player_table, enabled)
+local function add_network(parent, player, player_table, group, enabled)
+  local network, locale = networks[group.name].module, networks[group.name].locale
   local sub_network, automatic = nil, true
   local caption, tooltip = { "statsgui.network", "–" }, nil
   if enabled then
     local selection
-    sub_network, selection, automatic = electric_network.get(player, player_table)
+    sub_network, selection, automatic = network.get(player, player_table)
     caption, tooltip, player_table.quick_settings_network =
-      electric_network.describe(player, sub_network, selection, automatic)
+      network.describe(player, sub_network, selection, automatic)
   end
   local label = parent.add({ type = "label", caption = caption, tooltip = tooltip })
   label.style.maximal_width = constants.quick_settings_details_width - 24
@@ -126,12 +133,13 @@ local function add_network(parent, player, player_table, enabled)
     type = "checkbox",
     state = automatic,
     caption = { "statsgui.automatic-network" },
-    tooltip = { "statsgui.automatic-network-tooltip" },
+    tooltip = { "statsgui.automatic-" .. locale .. "network-tooltip" },
     -- There is nothing to keep without a network
     enabled = enabled and (sub_network ~= nil or not automatic),
-    tags = { statsgui = "automatic-network" },
+    tags = { statsgui = "automatic-network", group = group.name },
   })
-  add_button(parent, "select-network", enabled)
+  add_button(parent, "select-network", enabled, group.name).tooltip =
+    { "statsgui.select-" .. locale .. "network-tooltip" }
 end
 
 --- @param enabled boolean Whether the group is shown
@@ -187,9 +195,9 @@ local function add_group_details(parent, player, player_table, group)
     body.add({ type = "label", style = "bold_label", caption = { "statsgui.select-statistic" } })
   end
   selection_settings.add(body, player_table, group, enabled)
-  if group.name == "electricity" then
+  if networks[group.name] then
     add_line(body)
-    add_network(body, player, player_table, enabled)
+    add_network(body, player, player_table, group, enabled)
   end
   add_button(body, "reset-layout", nil, group.name).style.top_margin = 4
 end
@@ -358,14 +366,12 @@ end
 
 --- Shows the current network after it changed, for example because the player went to another surface.
 function quick_settings.update_network(player, player_table)
-  if not is_open(player_table) or not cells.get_needs(player.index, player_table).electric then
+  local group = is_open(player_table) and get_group(player_table.quick_settings_category)
+  local network = group and player_table.settings.groups[group.name] and networks[group.name]
+  if not network then
     return
   end
-  local group = get_group(player_table.quick_settings_category)
-  if not group or group.name ~= "electricity" then
-    return
-  end
-  local _, _, key = electric_network.describe(player, electric_network.get(player, player_table))
+  local _, _, key = network.module.describe(player, network.module.get(player, player_table))
   if key ~= player_table.quick_settings_network then
     add_contents(player, player_table)
   end

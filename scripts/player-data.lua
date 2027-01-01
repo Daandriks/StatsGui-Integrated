@@ -9,6 +9,7 @@ function player_data.init(player_index)
   storage.players[player_index] = {
     settings = {},
     networks = {},
+    logistic_networks = {},
     has_group_settings = true,
     selections = selections.new(),
     values = {},
@@ -69,6 +70,7 @@ end
 
 --- Adds what is new in 1.3.0.
 function player_data.migrate_counters(player_table)
+  player_table.logistic_networks = player_table.logistic_networks or {}
   player_table.session_start = player_table.session_start or game.ticks_played
 end
 

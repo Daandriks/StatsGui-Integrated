@@ -1,4 +1,5 @@
 local format = require("scripts.format")
+local logistic_network = require("scripts.logistic-network")
 local production_flow = require("scripts.production-flow")
 
 --- @type table<string, StatFunction>
@@ -32,6 +33,27 @@ stats["product-flow"] = function(surface, context, cell)
     details[i + 1] = { "", i > 1 and "\n" or "", { "statsgui.flow-" .. flow, format.exact(amount) } }
   end
   return table.concat(texts, "  "), nil, details
+end
+
+stats["production-target"] = function(surface, context, cell)
+  local produced = get_flows(surface, context, cell)
+  return format.short(produced) .. " / " .. format.short(cell.amount),
+    produced < cell.amount,
+    { "statsgui.production-target-detail", format.exact(produced), format.exact(cell.amount) }
+end
+
+stats["tracked-stock"] = function(network, _, cell)
+  local stock = logistic_network.get_stock(network, cell.name, cell.quality)
+  local detail = { "", { "statsgui.stock-detail", format.exact(stock) } }
+  if cell.amount then
+    detail[#detail + 1] = { "", "\n", { "statsgui.minimum-detail", format.exact(cell.amount) } }
+  end
+  return format.short(stock), cell.amount ~= nil and stock < cell.amount, detail
+end
+
+stats["recipe-productivity"] = function(force, _, cell)
+  local recipe = force.recipes[cell.name]
+  return recipe and format.bonus(recipe.productivity_bonus)
 end
 
 return stats

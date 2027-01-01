@@ -54,9 +54,10 @@ constants.vertical_header_height = 36
 constants.row_height = 32
 -- A cell with a product: the width around the amounts, and the width of every amount
 constants.flow_padding = 12
-constants.flow_width = 58
+constants.flow_widths = { produced = 58, consumed = 58, net = 52 }
 -- Width of the name of a product in the vertical layout
 constants.product_name_width = 190
+constants.product_suffix_name_width = 226
 -- Width of a cell without a selected product
 constants.empty_width = 30
 -- Rows in the vertical layout that are always below each other, also if the screen is not high enough
@@ -99,6 +100,9 @@ constants.network_check_width = 128
 constants.network_switch_factor = 2
 -- Part of the remembered consumption that is kept at every check: it halves in about half an hour
 constants.network_consumption_decay = 0.9
+
+-- Time between two checks for a larger logistic network
+constants.logistic_network_check_interval = 60 * 60
 
 -- COUNTING, see `scripts/scan.lua`
 

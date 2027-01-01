@@ -40,6 +40,12 @@ local surfaces = require("scripts.surfaces")
 local status = defines.entity_status
 local is_working = { [status.working] = true, [status.low_power] = true }
 
+local lacks_ingredients = {
+  [status.item_ingredient_shortage] = true,
+  [status.fluid_ingredient_shortage] = true,
+  [status.no_ingredients] = true,
+}
+
 --- @type table<string, ScanKind>
 local kinds = {}
 
@@ -58,6 +64,135 @@ kinds.labs = {
     if is_working[entity.status] then
       result.working = result.working + 1
     end
+  end,
+}
+
+-- Furnaces and rocket silos are only included in the problems, because they are not assembling machines
+kinds.machines = {
+  priority = 2,
+  duration = 20 * 60,
+  limit = 500,
+  get_filters = function(force)
+    return { { type = "assembling-machine", force = force }, { type = { "furnace", "rocket-silo" }, force = force } }
+  end,
+  new_result = function()
+    return { total = 0, working = 0, lacking = 0, full = 0 }
+  end,
+  read = function(entity, result, filter_index)
+    local entity_status = entity.status
+    if filter_index == 1 then
+      result.total = result.total + 1
+      if is_working[entity_status] then
+        result.working = result.working + 1
+      end
+    end
+    if lacks_ingredients[entity_status] then
+      result.lacking = result.lacking + 1
+    elseif entity_status == status.full_output then
+      result.full = result.full + 1
+    end
+  end,
+}
+
+local construction_fields = { "ghosts", "deconstruct", "upgrade" }
+
+kinds.construction = {
+  priority = 3,
+  duration = 20 * 60,
+  limit = 120,
+  get_filters = function(force)
+    return {
+      { type = { "entity-ghost", "tile-ghost" }, force = force },
+      -- Trees and rocks belong to nobody
+      { to_be_deconstructed = true, force = { force, "neutral" } },
+      { to_be_upgraded = true, force = force },
+    }
+  end,
+  new_result = function()
+    return { ghosts = 0, deconstruct = 0, upgrade = 0 }
+  end,
+  read = function(_, result, filter_index)
+    local field = construction_fields[filter_index]
+    result[field] = result[field] + 1
+  end,
+}
+
+kinds.missing = {
+  priority = 3,
+  duration = 20 * 60,
+  limit = 120,
+  get_filters = function(force)
+    return { { type = { "entity-ghost", "tile-ghost" }, force = force } }
+  end,
+  new_result = function()
+    return { networks = {} }
+  end,
+  read = function(ghost, result, _, force, surface)
+    -- Robots always use the first item
+    local items = ghost.ghost_prototype.items_to_place_this
+    local item = items and items[1]
+    if not item then
+      return
+    end
+    local quality = ghost.type == "entity-ghost" and ghost.quality.name or "normal"
+    local key = item.name .. "/" .. quality
+    for _, network in pairs(surface.find_logistic_networks_by_construction_area(ghost.position, force)) do
+      local needs = result.networks[network.network_id]
+      if not needs then
+        needs = {}
+        result.networks[network.network_id] = needs
+      end
+      local need = needs[key]
+      if not need then
+        need = { name = item.name, quality = quality, amount = 0 }
+        needs[key] = need
+      end
+      need.amount = need.amount + (item.count or 1)
+    end
+  end,
+}
+
+--- @type string[]?
+local storage_chests
+
+local function get_storage_chests()
+  if not storage_chests then
+    storage_chests = {}
+    for name, prototype in pairs(prototypes.get_entity_filtered({ { filter = "type", type = "logistic-container" } })) do
+      if prototype.logistic_mode == "storage" then
+        storage_chests[#storage_chests + 1] = name
+      end
+    end
+  end
+  return storage_chests
+end
+
+kinds.storage = {
+  priority = 4,
+  duration = 60 * 60,
+  limit = 140,
+  get_filters = function(force)
+    local names = get_storage_chests()
+    return #names > 0 and { { name = names, force = force } } or {}
+  end,
+  new_result = function()
+    return { networks = {} }
+  end,
+  read = function(chest, result)
+    local network = chest.logistic_network
+    if not network then
+      return
+    end
+    local slots = result.networks[network.network_id]
+    if not slots then
+      slots = { total = 0, empty = 0 }
+      result.networks[network.network_id] = slots
+    end
+    local inventory = chest.get_inventory(defines.inventory.chest)
+    -- Without the slots that the player closed with the red bar
+    local size = inventory.supports_bar() and inventory.get_bar() - 1 or #inventory
+    slots.total = slots.total + math.min(size, #inventory)
+    slots.empty = slots.empty + inventory.count_empty_stacks(false)
   end,
 }
 

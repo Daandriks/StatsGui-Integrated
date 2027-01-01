@@ -14,6 +14,18 @@ local selections = require("scripts.selections")
 
 --- @type table<string, SelectionSection[]> By the name of the group
 local sections = {
+  production = {
+    {
+      id = "items",
+      stats = { "item-production", "item-consumption", "item-balance", "production-target" },
+      amount = "statsgui.target",
+    },
+    { id = "fluids", stats = { "fluid-production", "fluid-consumption" } },
+    { id = "recipes", stats = { "recipe-productivity" } },
+  },
+  logistics = {
+    { id = "stock", stats = { "tracked-stock", "low-stock" }, amount = "statsgui.minimum" },
+  },
   research = {
     {
       id = "science",
@@ -25,7 +37,11 @@ local sections = {
 
 --- @type table<string, string> Locale keys
 local titles = {
+  items = "statsgui.items",
+  fluids = "statsgui.fluids",
+  recipes = "statsgui.recipes",
   science = "statsgui.science-packs",
+  stock = "statsgui.tracked-items",
 }
 
 local function add_line(parent)

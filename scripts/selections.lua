@@ -23,7 +23,11 @@ local production_flow = require("scripts.production-flow")
 
 --- @type table<string, SelectionType>
 selections.types = {
+  items = { elem_type = "item", has_period = true, entry_quality = true },
+  fluids = { elem_type = "fluid", has_period = true },
+  recipes = { elem_type = "recipe" },
   science = { elem_type = "item", has_period = true },
+  stock = { elem_type = "item", entry_quality = true },
 }
 
 --- @return table<string, Selection>
@@ -113,6 +117,11 @@ end
 --- What a cell with a product shows, in the order of `groups.lua`
 --- @type table<string, "produced"|"consumed"|"net">
 local flow_kinds = {
+  ["item-production"] = "produced",
+  ["item-consumption"] = "consumed",
+  ["item-balance"] = "net",
+  ["fluid-production"] = "produced",
+  ["fluid-consumption"] = "consumed",
   ["science-produced"] = "produced",
   ["science-consumed"] = "consumed",
 }
@@ -143,7 +152,7 @@ function selections.add_cells(result, player_table, stat, offset, flow_cells)
     for _, cell in ipairs(flow_cells[id]) do
       cell.flows[#cell.flows + 1] = kind
       cell.key = cell.key .. "+" .. kind
-      cell.width = cell.width + constants.flow_width
+      cell.width = cell.width + constants.flow_widths[kind]
       cell.value_width = cell.width
     end
     return
@@ -170,8 +179,8 @@ function selections.add_cells(result, player_table, stat, offset, flow_cells)
         flows = kind and { kind },
         caption = caption,
         icon = elem_type .. "/" .. entry.name,
-        width = kind and constants.flow_padding + constants.flow_width or stat.width,
-        name_width = kind and constants.product_name_width or stat.name_width,
+        width = kind and constants.flow_padding + constants.flow_widths[kind] or stat.width,
+        name_width = kind and constants.product_name_width or constants.product_suffix_name_width,
       }
     end
   end

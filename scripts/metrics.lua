@@ -4,6 +4,7 @@ local metrics = {}
 
 local electric_network = require("scripts.electric-network")
 local format = require("scripts.format")
+local logistic_network = require("scripts.logistic-network")
 local stats = require("scripts.stats")
 
 --- @class MetricsContext What a player sees, during one update
@@ -70,6 +71,22 @@ sources.electric = function(context)
     key = automatic and "none" or "lost",
     lost = not automatic,
     tooltip = { "", { automatic and "statsgui.no-network" or "statsgui.network-lost" }, "\n", tooltip },
+    tooltip_key = tooltip_key,
+  }
+end
+
+sources.logistic = function(context)
+  local player, player_table = context.player, context.player_table
+  local network, selection, automatic = logistic_network.get(player, player_table)
+  local _, tooltip, tooltip_key = logistic_network.describe(player, network, selection, automatic)
+  if network then
+    local key = context.force.index .. "/" .. context.surface.index .. "/" .. network.network_id
+    return { value = network, key = key, tooltip = tooltip, tooltip_key = tooltip_key }
+  end
+  return {
+    key = automatic and "none" or "lost",
+    lost = not automatic,
+    tooltip = { "", { automatic and "statsgui.no-logistic-network" or "statsgui.network-lost" }, "\n", tooltip },
     tooltip_key = tooltip_key,
   }
 end
