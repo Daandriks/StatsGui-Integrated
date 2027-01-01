@@ -29,7 +29,26 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 - [x] Remote view, editor, toeschouwer en spelen zonder personage
 - [x] Producten uit andere mods, en producten van een mod die daarna is verwijderd
 
+### Plaatsing
+
+- [x] 200 opstellingen met alles aan op tien schermformaten: geen paneel bedekt de minimap of de modbalk. In 22 opstellingen is een paneel groter dan het scherm zelf; dan loopt het onderaan uit beeld
+- [x] 80 dashboards van 1.2.1 op tien schermformaten: dezelfde plaatsen als in 1.2.1
+
+### Bediening met echte muisklikken (1920x1080, schaal 100%)
+
+- [x] Alle nieuwe statistieken in de negen categorieën: elk vakje wijzigt precies zijn eigen instelling
+- [x] Productie, verbruik, nettobalans en doel los aan en uit
+- [x] Items, vloeistoffen, recepten, voorraad en science packs kiezen, en verwijderen met de prullenbak en rechtsklikken
+- [x] Meetperiode, kwaliteit per product en voor science packs, alle science packs tegelijk
+- [x] Productiedoel en minimumvoorraad typen: rood eronder, normaal erboven
+- [x] Logistiek netwerk kiezen met een roboport, stroomnet met een paal, en automatisch aan en uit
+- [x] Horizontal en Vertical, de vier standaardposities, verslepen, Reset layout en Reset all layouts
+- [x] Tooltip van een telling: hoe lang geleden de laatste volledige telling was, loopt elke seconde mee
+- [x] Hersteld: een wisselend netwerk sloot de itemkiezer en onderbrak het typen in Quick settings. Oude en nieuwe code vergeleken
+
 ### Opslaan en multiplayer
+
+- [x] Keuzes die met de muis zijn gemaakt, opgeslagen en weer geladen: 149 instellingen, alle keuzelijsten, beide netwerken en alle paneelposities gelijk
 
 - [x] Opslaan halverwege een telronde en weer laden: dezelfde 117 waarden
 - [x] Lokale server met een speler: sterven, andere planeet, ander team; 99 waarden gelijk op server en speler, geen desync
@@ -48,14 +67,15 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 
 ## 2. Nog niet getest
 
-- [ ] Nieuwe keuzelijsten en knoppen met echte muisklikken
 - [ ] Multiplayer met twee of meer spelers tegelijk, ook op verschillende planeten
 - [ ] Andere talen dan Engels in beeld
 - [ ] Linux en macOS
 
 ## 3. Bekende beperkingen
 
-- Niet alle 103 statistieken passen tegelijk verticaal op een scherm. Dan overlappen panelen.
+- Niet alle 103 statistieken passen tegelijk verticaal op een scherm. Dan overlappen panelen. De 103 zijn de 100 geplande statistieken, plus Research finished, Evolution en Pollution die ook in General blijven staan.
+- Een versleept paneel blijft op zijn plek als het groeit, net als in 1.2.1. Het kan dan een ander versleept paneel bedekken.
+- Staat Quick settings open tijdens het opslaan, dan kan het na het laden achter een paneel liggen. Opnieuw openen zet het vooraan.
 - Gebeurtenissen zoals raketten per uur, doden, afstand en verloren gebouwen tellen vanaf de installatie van 1.3.0.
 - Munitieverbruik telt ook munitie mee die in recepten wordt gebruikt.
 - Bij meerdere teams tellen bomen en rotsen die een ander team voor sloop markeert mee.

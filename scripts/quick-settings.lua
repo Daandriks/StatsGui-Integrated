@@ -129,7 +129,7 @@ local function add_network(parent, player, player_table, group, enabled)
   local label = parent.add({ type = "label", caption = caption, tooltip = tooltip })
   label.style.maximal_width = constants.quick_settings_details_width - 24
   label.style.top_margin = 4
-  parent.add({
+  local checkbox = parent.add({
     type = "checkbox",
     state = automatic,
     caption = { "statsgui.automatic-network" },
@@ -138,6 +138,7 @@ local function add_network(parent, player, player_table, group, enabled)
     enabled = enabled and (sub_network ~= nil or not automatic),
     tags = { statsgui = "automatic-network", group = group.name },
   })
+  player_table.quick_settings_network_elements = { label = label, checkbox = checkbox }
   add_button(parent, "select-network", enabled, group.name).tooltip =
     { "statsgui.select-" .. locale .. "network-tooltip" }
 end
@@ -371,10 +372,22 @@ function quick_settings.update_network(player, player_table)
   if not network then
     return
   end
-  local _, _, key = network.module.describe(player, network.module.get(player, player_table))
-  if key ~= player_table.quick_settings_network then
-    add_contents(player, player_table)
+  local sub_network, selection, automatic = network.module.get(player, player_table)
+  local caption, tooltip, key = network.module.describe(player, sub_network, selection, automatic)
+  if key == player_table.quick_settings_network then
+    return
   end
+  local elements = player_table.quick_settings_network_elements
+  if not elements or not elements.label.valid or not elements.checkbox.valid then
+    add_contents(player, player_table)
+    return
+  end
+  -- Only these elements, because the player can be typing or have a selection window open
+  player_table.quick_settings_network = key
+  elements.label.caption = caption
+  elements.label.tooltip = tooltip
+  elements.checkbox.state = automatic
+  elements.checkbox.enabled = sub_network ~= nil or not automatic
 end
 
 return quick_settings

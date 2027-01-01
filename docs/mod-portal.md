@@ -106,7 +106,7 @@ Some stats need a choice, which you make in Quick settings below the stats of th
 
 The tooltip of every stat shows the unit, the period and whether the value is an estimate or is counted since this version was added to the save.
 
-To keep the game fast, buildings are counted in small steps. Such a value shows "–" until the first round is finished, after 10 seconds to a minute, or later in a very large factory. The tooltip shows how long the last round took. Stats that are turned off are not calculated.
+To keep the game fast, buildings are counted in small steps. Such a value shows "–" until the first round is finished, after 10 seconds to a minute, or later in a very large factory. The tooltip shows how long ago the last complete count was, and how long it took. Stats that are turned off are not calculated.
 
 ## Electric networks
 
@@ -160,6 +160,7 @@ Mods that add their own statistics to Stats GUI through its `StatsGui` remote in
 - The mod checks for a larger network every five minutes, so a change of the main network can take a while.
 - A panel can cover a window of another mod that was already open.
 - Moving a panel never moves the others, so this can leave a gap. "Reset all layouts" or another change in the layout closes it.
+- A panel that you moved keeps its place if you add stats to it, so it can cover another panel that you moved. Move it, or use "Reset layout".
 - Panels at the right side can still cover the entity information if you moved them there yourself.
 - The width of buttons with a text of other mods is estimated, so there can be a small gap next to the mod button bar.
 - On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
