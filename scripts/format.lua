@@ -62,6 +62,9 @@ end
 
 --- @param value double
 function format.signed(value)
+  if value == 0 then
+    return "±0"
+  end
   return (value > 0 and "+" or "") .. format.short(value)
 end
 

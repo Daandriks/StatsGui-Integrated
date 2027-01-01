@@ -109,6 +109,10 @@ constants.logistic_network_check_interval = 60 * 60
 -- Size of a block of the surface in tiles, a power of 2. Blocks with many entities are split until they have the minimum size
 constants.scan_block_size = 256
 constants.scan_min_block_size = 16
+-- A block with this many entities of any kind is also split
+constants.scan_crowded_block = 6000
+-- Rounds until the sizes of the blocks are determined again, because the factory changes
+constants.scan_known_rounds = 20
 -- Ticks for which a result is kept after the last player stopped looking at it
 constants.scan_result_lifetime = 2 * 60 * 60
 

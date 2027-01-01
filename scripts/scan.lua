@@ -31,8 +31,8 @@ local surfaces = require("scripts.surfaces")
 --- @field known table<string, boolean> Blocks of which the number of entities is known, `true` if it has to be split
 --- @field blocks ScanBlock[]? The blocks that still have to be read in this round, the last one first
 --- @field partial table?
---- @field interval uint
 --- @field next_tick uint
+--- @field rounds uint? Number of complete rounds
 --- @field started uint
 --- @field result table? Of the last complete round
 --- @field duration uint? Of the last complete round, in ticks
@@ -279,8 +279,7 @@ end
 
 --- @param task ScanTask
 --- @param surface LuaSurface
---- @param queue_size uint
-local function start_round(task, surface, queue_size)
+local function start_round(task, surface)
   local bounds, size = surfaces.get_bounds(surface), constants.scan_block_size
   local blocks = {}
   for top = math.floor(bounds.top / size) * size, bounds.bottom - 1, size do
@@ -291,8 +290,6 @@ local function start_round(task, surface, queue_size)
   task.blocks = blocks
   task.partial = kinds[task.kind].new_result()
   task.started = game.tick
-  -- Leaves enough ticks for the other tasks
-  task.interval = math.max(queue_size, math.floor(kinds[task.kind].duration / math.max(1, #blocks)))
 end
 
 --- @param task ScanTask
@@ -312,12 +309,17 @@ local function read_block(task, force, surface)
 
   local can_split = size > constants.scan_min_block_size
   if can_split and task.known[key] == nil then
-    -- Counting is much faster than reading
-    local count = 0
-    for _, filter in pairs(filters) do
-      count = count + surface.count_entities_filtered(filter)
+    -- Searching also takes longer if there are many other entities. Counting stops at the limit
+    local crowded = constants.scan_crowded_block
+    local split = surface.count_entities_filtered({ area = { { left, top }, { right, bottom } }, limit = crowded }) >= crowded
+    if not split then
+      local count = 0
+      for _, filter in pairs(filters) do
+        count = count + surface.count_entities_filtered(filter)
+      end
+      split = count > kind.limit
     end
-    task.known[key] = count > kind.limit
+    task.known[key] = split
     if task.known[key] then
       add_block(task, blocks, left, top, size)
       return
@@ -346,24 +348,37 @@ end
 
 local function on_tick()
   local tick = game.tick
-  for _, task in ipairs(storage.scan_queue) do
-    if tick >= task.next_tick then
-      local force, surface = game.forces[task.force_index], game.get_surface(task.surface_index)
-      if force and surface then
-        if not task.blocks then
-          start_round(task, surface, #storage.scan_queue)
-        end
-        task.next_tick = tick + task.interval
-        if #task.blocks > 0 then
-          read_block(task, force, surface)
-        end
-        if #task.blocks == 0 then
-          task.result, task.partial = task.partial, nil
-          task.duration = tick - task.started + task.interval
-          task.blocks = nil
-        end
-      end
-      return
+  -- The task that waits the longest. The queue is in order of priority
+  local task
+  for _, other in ipairs(storage.scan_queue) do
+    if other.next_tick <= tick and (not task or other.next_tick < task.next_tick) then
+      task = other
+    end
+  end
+  if not task then
+    return
+  end
+  local force, surface = game.forces[task.force_index], game.get_surface(task.surface_index)
+  if not force or not surface then
+    return
+  end
+
+  if not task.blocks then
+    start_round(task, surface)
+  end
+  local blocks = task.blocks
+  if #blocks > 0 then
+    read_block(task, force, surface)
+  end
+  -- Spreads the remaining blocks over the remaining time
+  local remaining = task.started + kinds[task.kind].duration - tick
+  task.next_tick = tick + math.max(1, math.floor(remaining / math.max(1, #blocks)))
+  if #blocks == 0 then
+    task.result, task.partial, task.blocks = task.partial, nil, nil
+    task.duration = math.max(60, tick - task.started)
+    task.rounds = (task.rounds or 0) + 1
+    if task.rounds % constants.scan_known_rounds == 0 then
+      task.known = {}
     end
   end
 end
