@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.1
+Date: 2027-01-01
+  Features:
+    - Every group now has its own default position: Top left, Top right, Left side or Right side. Panels at the same position are placed directly next to or below each other.
+    - Every group now has its own default layout, independent of the default position.
+    - Added "Hide right-side panels on entity hover", turned on by default. Panels below the minimap make room for the information about the entity that you point at.
+  Changes:
+    - A selected stat now always stays visible, and shows "–" without a value. This includes the electricity stats without an electric network. A missing value does not change the size or the place of a panel anymore.
+    - Panels that you have not moved now close the gap after a change in the layout, and make room for pins, remote view and new buttons in the mod button bar. Panels that you moved stay at their place.
+    - "Reset layout" and "Reset all layouts" only put panels back at their default position, and do not change any settings anymore.
+    - The settings "Position" and "Default layout" for all groups are replaced by the settings of each group. They are carried over automatically in existing saves. New games start with the default settings of each group.
+  Bugfixes:
+    - Fixed that panels at the left were in front of the train window.
+    - Fixed that the vertical layout did not show any values if a stat of another mod has no name.
+    - Fixed that panels could be in front of buttons with a text in the mod button bar.
+    - Fixed that Quick settings and the panels at the left left a gap in remote view if there is no list of surfaces.
+---------------------------------------------------------------------------------------------------
 Version: 1.2.0
 Date: 2027-01-01
   Major Features:
