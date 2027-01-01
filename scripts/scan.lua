@@ -36,6 +36,7 @@ local surfaces = require("scripts.surfaces")
 --- @field started uint
 --- @field result table? Of the last complete round
 --- @field duration uint? Of the last complete round, in ticks
+--- @field finished uint? Tick at which the last complete round ended
 
 local status = defines.entity_status
 local is_working = { [status.working] = true, [status.low_power] = true }
@@ -374,6 +375,7 @@ local function on_tick()
   if #blocks == 0 then
     task.result, task.partial, task.blocks = task.partial, nil, nil
     task.duration = math.max(60, tick - task.started)
+    task.finished = tick
     task.rounds = (task.rounds or 0) + 1
     if task.rounds % constants.scan_known_rounds == 0 then
       task.known = {}
@@ -469,10 +471,11 @@ end
 --- @param surface LuaSurface
 --- @return table? result Of the last complete round
 --- @return uint? duration Of that round, in ticks
+--- @return uint? finished Tick at which that round ended
 function scan.get(kind, force, surface)
   local task = storage.scans[get_task_key(kind, force.index, surface.index)]
   if task then
-    return task.result, task.duration
+    return task.result, task.duration, task.finished
   end
 end
 

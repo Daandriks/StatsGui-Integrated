@@ -562,8 +562,9 @@ end
 --- @param context MetricsContext
 --- @param panel DashboardPanel
 --- @param rows DashboardRow[]
---- @param available PanelSize
-local function update_size(context, group, panel, rows, available)
+--- @param area PanelArea
+--- @return PanelSize available The space for which the size was determined
+local function update_size(context, group, panel, rows, area)
   local settings = context.settings
   local group_cells = cells.get(context.player.index, context.player_table, group)
   local structure = { panel.layout, tostring(settings.show_group_headers) }
@@ -578,12 +579,16 @@ local function update_size(context, group, panel, rows, available)
   end
   panel.external_rows = external_rows
   panel.structure = structure .. "+" .. external_rows
-  panel.size = panel_layout.get_size(
-    get_reserved_rows(group_cells, external_rows),
-    panel.layout == "vertical",
-    panel_layout.get_header_width(settings, group),
-    available
-  )
+  local reserved_rows, vertical = get_reserved_rows(group_cells, external_rows), panel.layout == "vertical"
+  local header_width = panel_layout.get_header_width(settings, group)
+  local available = panel_layout.get_available_size(panel, area)
+  panel.size = panel_layout.get_size(reserved_rows, vertical, header_width, available)
+  local beside = panel_layout.get_space_beside(panel, area, panel.size)
+  if beside then
+    available = beside
+    panel.size = panel_layout.get_size(reserved_rows, vertical, header_width, available)
+  end
+  return available
 end
 
 --- Whether the game shows information about an entity, or did so until a moment ago.
@@ -641,10 +646,8 @@ function dashboard.update(player, player_table, cache)
     panel.enabled = dashboard.is_enabled(player, player_table, group)
     panel.position = settings.positions[group.name]
     panel.layout = settings.layouts[group.name]
-    local available = panel_layout.get_available_size(panel, area)
-    if panel.enabled then
-      update_size(context, group, panel, rows, available)
-    end
+    local available = panel.enabled and update_size(context, group, panel, rows, area)
+      or panel_layout.get_available_size(panel, area)
     if #rows == 0 then
       destroy_window(panel)
     else

@@ -51,6 +51,11 @@ local function add_product_lines(lines, cell)
   end
 end
 
+local function get_seconds(ticks)
+  return math.max(1, math.floor(ticks / 60 + 0.5))
+end
+
+--- When the last complete count was. Changes every second, so that the time stays correct while the tooltip is open.
 --- @param context MetricsContext
 --- @param stat StatsGroupStat
 --- @return LocalisedString?
@@ -58,11 +63,11 @@ local function get_delay(context, stat)
   if not stat.scan then
     return nil
   end
-  local _, duration = scan.get(stat.scan, context.force, context.surface)
+  local _, duration, finished = scan.get(stat.scan, context.force, context.surface)
   if not duration then
     return { "statsgui.delayed-first" }
   end
-  return { "statsgui.delayed", math.max(1, math.floor(duration / 60 + 0.5)) }
+  return { "statsgui.delayed", get_seconds(game.tick - finished), get_seconds(duration) }
 end
 
 --- A string that changes together with the tooltip.

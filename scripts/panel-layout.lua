@@ -136,6 +136,22 @@ function panel_layout.get_available_size(panel, area)
   return { width = region.width, height = region.height - constants.quickbar_height }
 end
 
+--- The space next to the minimap, for a panel that does not fit below it.
+--- @param panel DashboardPanel
+--- @param area PanelArea
+--- @param size PanelSize With the space at the default position
+--- @return PanelSize? available Nil if the panel fits at its default position
+function panel_layout.get_space_beside(panel, area, size)
+  local region = area.regions[panel.position]
+  if panel.placement or not region.column or size.height <= region.height then
+    return nil
+  end
+  return {
+    width = area.block.x - area.bar.x - area.bar.width,
+    height = area.screen_height - area.block.y - constants.quickbar_height,
+  }
+end
+
 --- @param available PanelSize
 --- @return PanelSize size Without a handle outside of the panel
 --- @return PanelColumns? columns Only for the vertical layout
@@ -612,7 +628,8 @@ local function get_handle(place, area)
   return { x = left and place.x or place.x + place.width - size, y = place.y, width = size, height = place.height }
 end
 
---- Without enough space, panels are in front of each other. Keeps the handles of the other panels visible if possible.
+--- Without enough space, panels are in front of each other. The interface of the game always comes first, and the handles of
+--- the other panels stay visible if possible.
 --- @return PanelSlot
 local function find_cascade_slot(panel, used, area)
   local region = area.regions[panel.position]
@@ -622,18 +639,52 @@ local function find_cascade_slot(panel, used, area)
     handles[i] = get_handle(other, area)
     cascade = math.max(cascade, (other.cascade or 0) + 1)
   end
+  local quickbar = {
+    x = 0,
+    y = area.screen_height - constants.quickbar_height,
+    width = area.screen_width,
+    height = constants.quickbar_height,
+  }
   local step = constants.cascade_step
+  local xs = {}
+  for x = 0, math.max(0, region.full_width - panel.size.width), step do
+    xs[#xs + 1] = x
+  end
+  -- Directly next to the minimap or the mod button bar, because a wide panel can only just fit there
+  xs[#xs + 1] = region.right and area.screen_width - region.x - area.block.x
+    or area.bar.x + area.bar.width - region.x
+  local ys = {}
   for y = 0, math.max(0, region.height - panel.size.height), step do
-    for x = 0, math.max(0, region.full_width - panel.size.width), step do
+    ys[#ys + 1] = y
+  end
+  if region.column then
+    -- Next to the minimap or the mod button bar
+    for y = area.bar.y - region.y, -1, step do
+      ys[#ys + 1] = y
+    end
+  end
+  for _, y in ipairs(ys) do
+    for _, x in ipairs(xs) do
       local slot = new_slot(panel, x, y)
       slot.cascade = cascade
-      local place, cost = get_slot_place(slot, area), 0
+      local place = get_slot_place(slot, area)
+      -- A panel that does not fit is moved back onto the screen, see `get_position`
+      place.x = clamp(place.x, area.screen_width - place.width)
+      place.y = clamp(place.y, area.screen_height - place.height)
+      -- Even the smallest overlap with the interface of the game weighs more than all overlap between panels
+      local cost = 1e9 * (get_overlap(place, area.bar) + get_overlap(place, area.block))
+      if overlaps(place, quickbar) then
+        cost = cost + 1e8
+      end
       for i, other in pairs(used) do
-        local covered = get_overlap(place, handles[i])
-        cost = cost + get_overlap(place, other) * (i <= 2 and 20 or 1) + 100 * covered
-        if covered >= handles[i].width * handles[i].height then
-          -- This panel could not be moved anymore
-          cost = cost + 1e7
+        -- The first two are the interface of the game
+        if i > 2 then
+          local covered = get_overlap(place, handles[i])
+          cost = cost + get_overlap(place, other) + 100 * covered
+          if covered >= handles[i].width * handles[i].height then
+            -- This panel could not be moved anymore
+            cost = cost + 1e7
+          end
         end
       end
       if not best or cost < best_cost then
