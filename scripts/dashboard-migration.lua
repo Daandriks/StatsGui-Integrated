@@ -1,5 +1,6 @@
---- Carries the dashboard of 1.1.0, one window with all groups, over to a panel for each group. Every panel gets the place
---- that its group had in that window.
+--- Carries the panels of older versions over. Every panel keeps its place.
+--- - 1.2.0 had one default position for all groups
+--- - 1.1.0 had one window with all groups, which becomes a panel for each group
 local dashboard_migration = {}
 
 local constants = require("constants")
@@ -20,23 +21,20 @@ local old_line_height = constants.line_height - 1
 --- @field x double Position in the window of 1.1.0
 --- @field y double
 
---- @param reserved boolean Whether to include stats without a value, which is the size that a slot needs
+--- @param layout "horizontal"|"vertical" Layout of the window of 1.1.0
 --- @return MigratedGroup[]
-local function get_visible_groups(player, player_table, available_width, reserved)
+local function get_visible_groups(player, player_table, layout, available_width)
   local settings = player_table.settings
   local visible = {}
   for _, group in pairs(groups) do
     local rows = dashboard.get_rows(player, player_table, group, {})
     if #rows > 0 then
-      if reserved then
-        rows = dashboard.get_reserved_rows(settings, group, rows)
-      end
       visible[#visible + 1] = { group = group, rows = rows }
     end
   end
   local result = {}
   for i, entry in pairs(visible) do
-    local vertical = settings.layout == "vertical"
+    local vertical = layout == "vertical"
     local header_width = panel_layout.get_header_width(settings, entry.group)
     -- 1.1.0 only showed headers if more than one group was visible
     local old_header_width = #visible > 1 and header_width or nil
@@ -60,39 +58,38 @@ local function get_total_width(entries)
 end
 
 --- Gives the groups a slot at the place that they had near the default corner.
-local function migrate_slots(player, player_table, panels)
+local function migrate_window_slots(player, player_table, panels, layout, position)
   local settings = player_table.settings
-  local area = panel_layout.get_area(player, settings)
+  local area = panel_layout.get_area(player, player_table)
+  local region = area.regions[position]
   local handle = settings.lock_position and 0 or handle_size
-  local entries = get_visible_groups(player, player_table, area.width, true)
-  local below = settings.layout == "vertical" or get_total_width(entries) + handle > area.width
+  local entries = get_visible_groups(player, player_table, layout, region.width)
+  local below = layout == "vertical" or get_total_width(entries) + handle > region.width
   local offset = 0
   for i = 1, #entries do
     -- The last group was the nearest to the minimap
-    local entry = entries[(below or not area.right) and i or #entries + 1 - i]
+    local entry = entries[(below or not region.right) and i or #entries + 1 - i]
     panels[entry.name].slots[area.context] = {
+      region = position,
       x = below and 0 or offset,
       y = below and offset or 0,
       width = entry.new.width,
       height = entry.new.height,
-      vertical = settings.layout == "vertical",
+      vertical = layout == "vertical",
     }
-    panels[entry.name].rank = i
-    panels[entry.name].layout = settings.layout
     offset = offset + (below and entry.new.height or entry.new.width)
   end
-  player_table.environment = { [area.context] = panel_layout.get_environment_key(settings, area) }
 end
 
 --- Gives the groups the position that they had in the window that the player moved.
-local function migrate_placement(player, player_table, panels)
+local function migrate_window_placement(player, player_table, panels, layout)
   local settings, placement = player_table.settings, player_table.placement
-  local area = panel_layout.get_area(player, settings)
+  local area = panel_layout.get_area(player, player_table)
   local screen_width, screen_height = area.screen_width, area.screen_height
-  local vertical = settings.layout == "vertical"
+  local vertical = layout == "vertical"
   local handle = settings.lock_position and 0 or handle_size
   local handle_x, handle_y = vertical and 0 or handle, vertical and handle or 0
-  local entries = get_visible_groups(player, player_table, screen_width - handle_x, false)
+  local entries = get_visible_groups(player, player_table, layout, screen_width - handle_x)
   local below = vertical or get_total_width(entries) + handle > screen_width
 
   local width, height = 0, 0
@@ -125,13 +122,34 @@ local function migrate_placement(player, player_table, panels)
     -- The same edges for every group, so that the groups stay next to each other on another screen
     panels[entry.name].placement =
       panel_layout.get_placement(area, x, y, entry.new, placement.right == true, placement.bottom == true)
-    panels[entry.name].layout = settings.layout
   end
 end
 
+--- Adds the default position to the slots of 1.2.0.
+local function migrate_slots(player_table, position)
+  player_table.environment = nil
+  for _, group in pairs(groups) do
+    local panel = player_table.panels[group.name]
+    if panel then
+      panel.rank = nil
+      -- A hidden group does not keep its slot anymore
+      local enabled = dashboard.is_enabled(player_table.settings, group)
+      for context, slot in pairs(panel.slots) do
+        slot.region = position
+        panel.slots[context] = enabled and slot or nil
+      end
+    end
+  end
+end
+
+--- Has to be called after the settings were carried over, and only once.
 --- @param player LuaPlayer
 function dashboard_migration.migrate(player, player_table)
+  -- The hidden settings of these versions
+  local layout = player.mod_settings["statsgui-layout"].value --[[@as string]]
+  local position = player.mod_settings["statsgui-position"].value == "left" and "left-side" or "top-right"
   if player_table.panels then
+    migrate_slots(player_table, position)
     return
   end
   local panels = {}
@@ -141,9 +159,9 @@ function dashboard_migration.migrate(player, player_table)
   player_table.panels = panels
 
   if player_table.placement then
-    migrate_placement(player, player_table, panels)
+    migrate_window_placement(player, player_table, panels, layout)
   else
-    migrate_slots(player, player_table, panels)
+    migrate_window_slots(player, player_table, panels, layout, position)
   end
 
   if player_table.window and player_table.window.valid then

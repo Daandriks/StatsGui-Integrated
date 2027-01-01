@@ -13,16 +13,32 @@ constants.remote_view_top = 40
 constants.remote_view_border = 12
 -- The list of surfaces moves the mod button bar in remote view
 constants.remote_view_left = 268
--- Height of the mod button bar, including the space below it, and the width of one button
-constants.button_bar_height = 56
+-- Heights of the parts of the block with the minimap
+constants.block_padding = 7
+constants.block_research = 48
+constants.block_buttons = 88
+constants.block_minimap = 248
+constants.block_map_options = 36
+constants.block_pin = 28
+constants.block_pins_padding = 8
+constants.block_pins_max = 10
+-- Dimensions of the mod button bar and of one button
+constants.button_bar_height = 57
+constants.button_bar_padding = 16
 constants.button_width = 42
+-- Estimated dimensions of the text on a button of another mod, a bit wider than it really is
+constants.button_text_padding = 18
+constants.narrow_character_width = 4
+constants.character_width = 8
+constants.wide_character_width = 11
+-- Used until the text is known
+constants.unknown_text_width = 112
 
 -- Height of the quickbar with four rows
 constants.quickbar_height = 180
 
 -- Unscaled dimensions of the panels. The size of a GUI element cannot be read, so it is calculated to keep the panels
 -- within the screen and next to each other.
-constants.default_left_top = 64
 constants.handle_size = 8
 -- Space for a handle outside of a panel, at least its real size
 constants.handle_space = 20
@@ -40,11 +56,17 @@ constants.window_step = 20
 -- Part of a panel that stays visible if there is not enough space
 constants.handle_reach = 60
 constants.cascade_step = 20
+--- @type string[] The default positions, in the order of Quick settings
+constants.positions = { "top-left", "top-right", "left-side", "right-side" }
+-- Ticks between pointing at the last entity and showing the panels again, so that they do not flicker while the mouse
+-- moves from one entity to the next
+constants.hover_delay = 20
 
 -- Unscaled dimensions of Quick settings. Every category has the same size, longer categories can be scrolled.
 constants.quick_settings_list_width = 160
-constants.quick_settings_details_width = 260
-constants.quick_settings_height = 376
+constants.quick_settings_details_width = 300
+constants.quick_settings_drop_down_width = 104
+constants.quick_settings_height = 430
 -- Size of the window around its contents
 constants.quick_settings_frame_width = 32
 constants.quick_settings_frame_height = 64

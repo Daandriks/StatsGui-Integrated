@@ -1,22 +1,7 @@
+local constants = require("constants")
 local groups = require("groups")
 
 data:extend({
-  {
-    type = "string-setting",
-    name = "statsgui-position",
-    setting_type = "runtime-per-user",
-    default_value = "right",
-    allowed_values = { "left", "right" },
-    order = "aa",
-  },
-  {
-    type = "string-setting",
-    name = "statsgui-layout",
-    setting_type = "runtime-per-user",
-    default_value = "horizontal",
-    allowed_values = { "horizontal", "vertical" },
-    order = "ab",
-  },
   {
     type = "bool-setting",
     name = "statsgui-adjust-for-fps-ups",
@@ -46,6 +31,23 @@ data:extend({
     default_value = true,
     hidden = true,
   },
+  -- Settings of 1.2.0 for all groups, only kept to carry their values over to the settings of every group
+  {
+    type = "string-setting",
+    name = "statsgui-position",
+    setting_type = "runtime-per-user",
+    default_value = "right",
+    allowed_values = { "left", "right" },
+    hidden = true,
+  },
+  {
+    type = "string-setting",
+    name = "statsgui-layout",
+    setting_type = "runtime-per-user",
+    default_value = "horizontal",
+    allowed_values = { "horizontal", "vertical" },
+    hidden = true,
+  },
 })
 
 local function add_bool_setting(name, default_value, order)
@@ -63,6 +65,7 @@ end
 add_bool_setting("statsgui-show-dashboard", true, "a")
 add_bool_setting("statsgui-lock-position", true, "aba")
 add_bool_setting("statsgui-show-group-headers", true, "abb")
+add_bool_setting("statsgui-hide-panels-on-entity-hover", true, "abc")
 
 for i, group in ipairs(groups) do
   local order = string.format("b%02d", i)
@@ -70,13 +73,32 @@ for i, group in ipairs(groups) do
   data:extend({
     {
       type = "string-setting",
+      name = "statsgui-panel-position-" .. group.name,
+      setting_type = "runtime-per-user",
+      default_value = "top-right",
+      allowed_values = constants.positions,
+      localised_name = { "statsgui.group-position", { "statsgui.group-" .. group.name } },
+      localised_description = { "statsgui.default-position-tooltip" },
+      order = order .. "-00a",
+    },
+    {
+      type = "string-setting",
+      name = "statsgui-panel-layout-" .. group.name,
+      setting_type = "runtime-per-user",
+      default_value = "horizontal",
+      allowed_values = { "horizontal", "vertical" },
+      localised_name = { "statsgui.group-layout", { "statsgui.group-" .. group.name } },
+      order = order .. "-00b",
+    },
+    -- Setting of 1.2.0, only kept to carry its value over
+    {
+      type = "string-setting",
       name = "statsgui-layout-" .. group.name,
       setting_type = "runtime-per-user",
       -- The value of "statsgui-layout"
       default_value = "default",
       allowed_values = { "default", "horizontal", "vertical" },
-      localised_name = { "statsgui.group-layout", { "statsgui.group-" .. group.name } },
-      order = order .. "-00",
+      hidden = true,
     },
   })
   for j, stat in ipairs(group.stats) do

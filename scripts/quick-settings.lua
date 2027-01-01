@@ -8,6 +8,7 @@ local constants = require("constants")
 local groups = require("groups")
 
 local electric_network = require("scripts.electric-network")
+local panel_layout = require("scripts.panel-layout")
 
 --- @param player LuaPlayer
 function quick_settings.add_button(player)
@@ -27,13 +28,15 @@ end
 
 --- @param name string Name of the setting, without prefix
 --- @param caption LocalisedString? The name of the setting by default
-local function add_setting(parent, player, name, caption, style, enabled)
+--- @param tooltip LocalisedString?
+local function add_setting(parent, player, name, caption, style, enabled, tooltip)
   local setting = "statsgui-" .. name
   return parent.add({
     type = "checkbox",
     style = style,
     state = player.mod_settings[setting].value --[[@as boolean]],
     caption = caption or { "mod-setting-name." .. setting },
+    tooltip = tooltip,
     enabled = enabled,
     tags = { statsgui = "setting", setting = setting },
   })
@@ -91,6 +94,15 @@ local function add_dashboard_details(parent, player)
   add_setting(body, player, "show-dashboard")
   add_setting(body, player, "lock-position")
   add_setting(body, player, "show-group-headers")
+  add_setting(
+    body,
+    player,
+    "hide-panels-on-entity-hover",
+    { "", { "mod-setting-name.statsgui-hide-panels-on-entity-hover" }, " [img=info]" },
+    nil,
+    nil,
+    { "mod-setting-description.statsgui-hide-panels-on-entity-hover" }
+  )
   add_button(body, "reset-all-layouts").style.top_margin = 4
 end
 
@@ -119,17 +131,44 @@ local function add_network(parent, player, player_table, enabled)
   add_button(parent, "select-network", enabled)
 end
 
+--- @param enabled boolean Whether the group is shown
+local function add_position(parent, player_table, group, enabled)
+  local flow = parent.add({ type = "flow", style = "player_input_horizontal_flow" })
+  flow.add({
+    type = "label",
+    caption = { "", { "statsgui.default-position" }, " [img=info]" },
+    tooltip = { "statsgui.default-position-tooltip" },
+  })
+  flow.add({ type = "empty-widget" }).style.horizontally_stretchable = true
+  local items, selected_index = {}, nil
+  for i, position in pairs(constants.positions) do
+    items[i] = { "statsgui.position-" .. position }
+    if position == player_table.settings.positions[group.name] then
+      selected_index = i
+    end
+  end
+  local drop_down = flow.add({
+    type = "drop-down",
+    items = items,
+    selected_index = selected_index,
+    enabled = enabled,
+    tags = { statsgui = "position", group = group.name },
+  })
+  drop_down.style.width = constants.quick_settings_drop_down_width
+end
+
 local function add_group_details(parent, player, player_table, group)
   local header = add_header(parent)
   local enabled = add_setting(header, player, "show-group-" .. group.name, nil, "subheader_caption_checkbox").state
   local body = add_body(parent)
+  add_position(body, player_table, group, enabled)
+  body.add({ type = "label", caption = { "statsgui.default-layout" } })
   local flow = body.add({ type = "flow", style = "player_input_horizontal_flow" })
-  flow.add({ type = "label", caption = { "statsgui.layout" } })
   flow.add({ type = "empty-widget" }).style.horizontally_stretchable = true
   flow.add({
     type = "switch",
-    left_label_caption = { "string-mod-setting.statsgui-layout-horizontal" },
-    right_label_caption = { "string-mod-setting.statsgui-layout-vertical" },
+    left_label_caption = { "statsgui.layout-horizontal" },
+    right_label_caption = { "statsgui.layout-vertical" },
     switch_state = player_table.settings.layouts[group.name] == "horizontal" and "left" or "right",
     enabled = enabled,
     tags = { statsgui = "layout", group = group.name },
@@ -254,18 +293,13 @@ function quick_settings.open(player, player_table)
   })
 
   -- Below the mod button bar, and smaller on a small screen
-  local x, y = 0, constants.button_bar_height
-  if player.controller_type == defines.controllers.remote then
-    x, y = constants.remote_view_left, y + constants.remote_view_top
-  end
-  local scale = player.display_scale
-  local screen_width = player.display_resolution.width / scale
-  local screen_height = player.display_resolution.height / scale
+  local area = panel_layout.get_area(player, player_table)
+  local x, y, scale = area.bar.x, area.bar.y + area.bar.height, area.scale
   local width = constants.quick_settings_list_width
     + constants.quick_settings_details_width
     + constants.quick_settings_frame_width
-  x = math.max(0, math.min(x, screen_width - width))
-  local height = math.min(constants.quick_settings_height, screen_height - y - constants.quick_settings_frame_height)
+  x = math.max(0, math.min(x, area.screen_width - width))
+  local height = math.min(constants.quick_settings_height, area.screen_height - y - constants.quick_settings_frame_height)
 
   local contents = window.add({ type = "flow", name = "contents" })
   contents.style.horizontal_spacing = 8

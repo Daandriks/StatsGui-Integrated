@@ -27,9 +27,14 @@ local no_value = "–"
 --- @class DashboardPanel Stored per player and per group, also while the group is hidden
 --- @field placement PanelPlacement? Only if the player moved the panel
 --- @field slots table<string, PanelSlot> The place of a panel that was not moved
---- @field rank uint? Order in which the slots are assigned
+--- @field reset table<string, boolean>? The slots that are assigned again without moving the other panels
+--- @field enabled boolean? Whether the settings show this group, also if there is nothing to show
+--- @field position string? The default position
 --- @field layout "horizontal"|"vertical"?
+--- @field structure string? The settings that decide the size, which does not change because of a value
+--- @field external_rows uint? The highest number of stats of other mods with this structure
 --- @field size PanelSize? Size with every selected stat
+--- @field covers_info boolean? Whether the panel covers the information about entities
 --- @field window LuaGuiElement?
 --- @field key string? Changes if the window has to be rebuilt
 --- @field labels LuaGuiElement[]?
@@ -128,21 +133,42 @@ function dashboard.get_rows(player, player_table, group, cache)
   return rows, network_key
 end
 
---- The rows that decide how much space a panel needs. This includes stats without a value, so that a panel does not
---- get another place because of its values.
-function dashboard.get_reserved_rows(settings, group, rows)
+--- Whether the settings show a group. This does not depend on the values.
+function dashboard.is_enabled(settings, group)
+  if not settings.groups[group.name] then
+    return false
+  end
+  for _, stat in pairs(group.stats) do
+    if settings["show_" .. stat.name] then
+      return true
+    end
+  end
+  return group.external == true and #external_sensors > 0
+end
+
+--- The rows that decide how much space a panel needs.
+--- @param external_rows uint Number of stats of other mods
+function dashboard.get_reserved_rows(settings, group, external_rows)
   local reserved = {}
   for _, stat in pairs(group.stats) do
     if settings["show_" .. stat.name] then
       reserved[#reserved + 1] = stat
     end
   end
-  for _, row in pairs(rows) do
-    if row.own_width then
-      reserved[#reserved + 1] = row
-    end
+  for _ = 1, external_rows do
+    reserved[#reserved + 1] = { width = constants.external_width }
   end
   return reserved
+end
+
+--- @param rows DashboardRow[]
+--- @return uint
+function dashboard.count_external_rows(rows)
+  local count = 0
+  for _, row in pairs(rows) do
+    count = count + (row.own_width and 1 or 0)
+  end
+  return count
 end
 
 -- LAYOUT
@@ -313,6 +339,7 @@ local function destroy_window(panel)
   panel.shown_values = nil
   panel.frame = nil
   panel.location = nil
+  panel.covers_info = nil
 end
 
 --- Closes all panels. Their places are kept.
@@ -325,37 +352,6 @@ end
 --- There is no event for the end of a drag, so a panel counts as moving until it has not been moved for a while.
 local function is_moving(panel)
   return panel.moved_tick and game.tick - panel.moved_tick <= 30
-end
-
---- Gives every panel that was not moved by the player a new slot after the screen or a setting for all panels changed,
---- in the current order.
---- @param panels table<string, DashboardPanel>
-local function check_environment(player_table, panels, area)
-  local key = panel_layout.get_environment_key(player_table.settings, area)
-  player_table.environment = player_table.environment or {}
-  if player_table.environment[area.context] == key then
-    return
-  end
-  player_table.environment[area.context] = key
-
-  local order = {}
-  for i, group in pairs(groups) do
-    local panel = panels[group.name]
-    local slot = panel.slots[area.context] or panel.slots.normal or panel.slots.remote
-    order[i] = { panel = panel, index = i, x = slot and slot.x or 0, y = slot and slot.y or math.huge }
-  end
-  table.sort(order, function(a, b)
-    if a.y ~= b.y then
-      return a.y < b.y
-    elseif a.x ~= b.x then
-      return a.x < b.x
-    end
-    return a.index < b.index
-  end)
-  for i, entry in pairs(order) do
-    entry.panel.rank = i
-    entry.panel.slots[area.context] = nil
-  end
 end
 
 --- @param size PanelSize
@@ -412,9 +408,26 @@ local function update_location(panel, area, size, x, y)
   end
 end
 
+--- The interface of the game goes first. A hidden panel keeps its window and its place.
+--- @param player LuaPlayer
+--- @param panel DashboardPanel
+local function update_visibility(player, player_table, panel)
+  local hidden = panel.covers_info and player_table.hovering
+  if not hidden and panel.position ~= "right-side" and not panel.placement then
+    -- Do not overlap the train GUI at the left and its control hints at the top right
+    local opened = player.opened_gui_type == defines.gui_type.entity and player.opened
+    hidden = opened and opened.type == "locomotive"
+  end
+  local visible = not hidden
+  if panel.window.visible ~= visible then
+    panel.window.visible = visible
+  end
+end
+
 --- @param entry { group: StatsGroup, panel: DashboardPanel, rows: DashboardRow[], network_key: string?, available_width: double }
 --- @return boolean rebuilt
-local function update_panel(player, settings, entry, area)
+local function update_panel(player, player_table, entry, area)
+  local settings = player_table.settings
   local group, panel, rows = entry.group, entry.panel, entry.rows
   local header_width = panel_layout.get_header_width(settings, group)
   local vertical = panel.layout == "vertical"
@@ -485,9 +498,8 @@ local function update_panel(player, settings, entry, area)
     panel.moved_tick = nil
     update_location(panel, area, size, x, y)
   end
-  -- Do not overlap the control hints of the train GUI
-  local opened = player.opened_gui_type == defines.gui_type.entity and player.opened
-  panel.window.visible = not (opened and opened.type == "locomotive" and area.right and not panel.placement)
+  panel.covers_info = settings.hide_on_hover and panel_layout.covers_entity_info(panel, area)
+  update_visibility(player, player_table, panel)
   return rebuilt
 end
 
@@ -509,6 +521,63 @@ local function raise_cascade(entries, area)
   end
 end
 
+--- Determines the size with every selected stat. Only the settings change this size, or a stat that another mod adds.
+--- @param panel DashboardPanel
+--- @param rows DashboardRow[]
+local function update_size(settings, group, panel, rows, available_width)
+  local structure = { panel.layout, tostring(settings.show_group_headers) }
+  for _, stat in pairs(group.stats) do
+    structure[#structure + 1] = settings["show_" .. stat.name] and stat.name or nil
+  end
+  structure = table.concat(structure, ",")
+  local external_rows = dashboard.count_external_rows(rows)
+  if panel.external_rows and string.find(panel.structure or "", structure .. "+", 1, true) == 1 then
+    -- Keep the space of a stat that has no value now
+    external_rows = math.max(external_rows, panel.external_rows)
+  end
+  panel.external_rows = external_rows
+  panel.structure = structure .. "+" .. external_rows
+  panel.size = panel_layout.get_size(
+    dashboard.get_reserved_rows(settings, group, external_rows),
+    panel.layout == "vertical",
+    panel_layout.get_header_width(settings, group),
+    available_width
+  )
+end
+
+--- Whether the game shows information about an entity, or did so until a moment ago.
+--- @param player LuaPlayer
+local function is_hovering(player, player_table)
+  if player.selected and player.game_view_settings.show_entity_tooltip then
+    player_table.hover_end = nil
+    return true
+  end
+  if not player_table.hovering then
+    return false
+  end
+  player_table.hover_end = player_table.hover_end or game.tick + constants.hover_delay
+  return game.tick < player_table.hover_end
+end
+
+--- Hides the panels in front of the information about the entity that the player points at, and shows them again some time
+--- after that. Does not change the panels in any other way.
+--- @param player LuaPlayer
+function dashboard.update_hover(player, player_table)
+  if not player_table.settings.hide_on_hover then
+    return
+  end
+  local hovering = is_hovering(player, player_table)
+  if hovering == (player_table.hovering or false) then
+    return
+  end
+  player_table.hovering = hovering
+  for _, panel in pairs(player_table.panels or {}) do
+    if panel.covers_info and panel.window and panel.window.valid then
+      update_visibility(player, player_table, panel)
+    end
+  end
+end
+
 --- @param player LuaPlayer
 --- @param cache table? Results that are shared between the players during one update
 --- @return boolean changed Whether a panel is now in front of the other windows
@@ -521,51 +590,32 @@ function dashboard.update(player, player_table, cache)
   end
 
   local panels = get_panels(player_table)
-  local area = panel_layout.get_area(player, settings)
-  check_environment(player_table, panels, area)
+  local area = panel_layout.get_area(player, player_table)
+  player_table.hovering = is_hovering(player, player_table)
 
   local entries = {}
-  for i, group in pairs(groups) do
+  for _, group in pairs(groups) do
     local panel = panels[group.name]
     local rows, network_key = dashboard.get_rows(player, player_table, group, cache)
+    panel.enabled = dashboard.is_enabled(settings, group)
+    panel.position = settings.positions[group.name]
+    panel.layout = settings.layouts[group.name]
+    -- The player decides what a moved panel can cover
+    local available_width = panel.placement and area.screen_width or area.regions[panel.position].width
+    if panel.enabled then
+      update_size(settings, group, panel, rows, available_width)
+    end
     if #rows == 0 then
       destroy_window(panel)
     else
-      local layout = settings.layouts[group.name]
-      if panel.layout ~= layout then
-        -- Another layout needs another kind of place
-        panel.layout = layout
-        panel.slots = {}
-      end
-      entries[#entries + 1] = {
-        group = group,
-        panel = panel,
-        rows = rows,
-        network_key = network_key,
-        order = panel.rank or i,
-        -- The player decides what a moved panel can cover
-        available_width = panel.placement and area.screen_width or area.width,
-      }
+      entries[#entries + 1] =
+        { group = group, panel = panel, rows = rows, network_key = network_key, available_width = available_width }
     end
   end
-  table.sort(entries, function(a, b)
-    return a.order < b.order
-  end)
-
-  local changed = false
-  for _, entry in pairs(entries) do
-    local group, panel = entry.group, entry.panel
-    local header_width = panel_layout.get_header_width(settings, group)
-    local vertical = panel.layout == "vertical"
-    local reserved = dashboard.get_reserved_rows(settings, group, entry.rows)
-    panel.size = panel_layout.get_size(reserved, vertical, header_width, entry.available_width)
-    if not panel.placement then
-      changed = panel_layout.assign_slot(panels, group.name, area, panel.size, vertical) or changed
-    end
-  end
+  local changed = panel_layout.arrange(player_table, panels, area)
 
   for _, entry in pairs(entries) do
-    changed = update_panel(player, settings, entry, area) or changed
+    changed = update_panel(player, player_table, entry, area) or changed
   end
   if changed then
     raise_cascade(entries, area)
@@ -590,7 +640,7 @@ function dashboard.on_moved(player, player_table, element)
   if own_location and own_location.x == location.x and own_location.y == location.y then
     return false
   end
-  local area = panel_layout.get_area(player, player_table.settings)
+  local area = panel_layout.get_area(player, player_table)
   local frame, size = panel.frame, panel.shown_size
   local x, y = location.x / area.scale, location.y / area.scale
   if frame.width then
@@ -601,18 +651,19 @@ function dashboard.on_moved(player, player_table, element)
   end
   panel.placement = panel_layout.get_placement(area, x, y, size)
   panel.moved_tick = game.tick
+  panel.covers_info = nil
   return true
 end
 
---- Puts panels back at their default place.
+--- Puts panels back at their default position. The settings stay the same.
 --- @param name string? Name of the group, all groups by default
 function dashboard.reset_position(player_table, name)
   for panel_name, panel in pairs(player_table.panels or {}) do
     if not name or panel_name == name then
       panel.placement = nil
       panel.moved_tick = nil
-      panel.rank = nil
       panel.slots = {}
+      panel.reset = name and { normal = true, remote = true } or nil
     end
   end
 end

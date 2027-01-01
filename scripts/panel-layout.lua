@@ -1,5 +1,6 @@
---- Decides where the panels are. A panel that was moved by the player has a placement, every other panel has a slot near
---- the default corner of the screen. Only the panel that changes gets another slot, so the other panels never move.
+--- Decides where the panels are. A panel that was moved by the player has a placement, every other panel has a slot at the
+--- default position of its group. Moving or resetting one panel never moves another panel. The slots at a position are only
+--- assigned again after a change in the settings or in the interface of the game, never because of a value.
 ---
 --- All dimensions are unscaled.
 local panel_layout = {}
@@ -7,13 +8,20 @@ local panel_layout = {}
 local mod_gui = require("__core__.lualib.mod-gui")
 
 local constants = require("constants")
+local groups = require("groups")
 
 --- @class PanelSize
 --- @field width double
 --- @field height double
 
+--- @class PanelPlace: PanelSize A place on the screen
+--- @field x double
+--- @field y double
+
 --- @class PanelSlot: PanelSize
---- @field x double Distance to the default corner
+--- @field region string The default position for which the slot was assigned
+--- @field structure string? The settings for which the slot was assigned
+--- @field x double Distance to the start of the region
 --- @field y double
 --- @field vertical boolean
 --- @field cascade uint? Set if there was no free place, a higher number is in front of a lower number
@@ -24,19 +32,26 @@ local constants = require("constants")
 --- @field right boolean Whether `x` is the distance to the right edge
 --- @field bottom boolean Whether `y` is the distance to the bottom edge
 
---- @class PanelArea The screen, and the space for the slots. Determined once per update.
+--- @class PanelRegion One of the default positions
+--- @field right boolean Whether the panels start at the right
+--- @field column boolean Whether the panels are placed below each other, instead of next to each other
+--- @field x double Distance to the left or right edge of the screen
+--- @field y double
+--- @field width double Width next to the other parts of the interface
+--- @field full_width double Width below the other parts of the interface
+--- @field height double
+
+--- @class PanelArea The screen and the interface of the game. Determined once per update.
 --- @field screen_width double
 --- @field screen_height double
 --- @field scale double
---- @field zone { x: double, y: double, width: double, height: double } The mod button bar
---- @field context "normal"|"remote" Remote view has its own slots, because there is less space
---- @field right boolean Whether the slots start at the right
---- @field x double Distance of the slots to the edge of the screen
---- @field y double
---- @field width double Width next to the mod button bar
---- @field full_width double Width below the mod button bar
---- @field height double
+--- @field context "normal"|"remote" Remote view has its own slots, because its interface is different
 --- @field headers boolean
+--- @field bar PanelPlace The mod button bar
+--- @field button_zone PanelPlace The part of that bar that a moved panel cannot cover
+--- @field block PanelPlace The block with the minimap
+--- @field regions table<string, PanelRegion>
+--- @field key string Changes if the interface changes
 
 -- SIZE
 
@@ -107,68 +122,282 @@ function panel_layout.get_screen_size(player)
   return resolution.width / scale, resolution.height / scale, scale
 end
 
---- The place of the mod button bar. Quick settings is opened from here, so the panels do not cover it.
-local function get_button_zone(player)
-  local remote = player.controller_type == defines.controllers.remote
-  return {
-    x = remote and constants.remote_view_left or 0,
-    y = remote and constants.remote_view_top or 0,
-    width = 16 + constants.button_width * #mod_gui.get_button_flow(player).children,
-    height = constants.button_bar_height,
-  }
+-- INTERFACE OF THE GAME
+-- The size of a GUI element cannot be read, so the dimensions are calculated from what is shown.
+
+--- @param characters string
+--- @return table<string, boolean>
+local function get_set(characters)
+  local set = {}
+  for character in string.gmatch(characters, ".") do
+    set[character] = true
+  end
+  return set
+end
+
+local narrow_characters = get_set("iljtfrI.,:;'|!()[]1 ")
+local wide_characters = get_set("mwMWOQGDH@%")
+
+local function get_text_width(text)
+  local width = 0
+  -- Every match is one UTF-8 character
+  for character in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+    if narrow_characters[character] then
+      width = width + constants.narrow_character_width
+    elseif wide_characters[character] then
+      width = width + constants.wide_character_width
+    else
+      width = width + constants.character_width
+    end
+  end
+  return width
+end
+
+--- @class ButtonBar
+--- @field key string Changes if a button appears or disappears
+--- @field width double
+--- @field measured boolean
+--- @field texts table<string, string> Translated texts
+--- @field requests table<uint, string>
+
+--- Buttons of other mods can have a text, which makes them wider.
+--- @param bar ButtonBar
+--- @return double width
+--- @return boolean known Whether the text is known
+local function get_button_width(player, bar, button)
+  local text = button.type == "button" and button.caption or ""
+  local known = true
+  if type(text) == "table" then
+    local key = serpent.line(text)
+    if not bar.texts[key] then
+      known = false
+      local requested = false
+      for _, requested_key in pairs(bar.requests) do
+        requested = requested or requested_key == key
+      end
+      local id = not requested and player.request_translation(text)
+      if id then
+        bar.requests[id] = key
+      end
+    end
+    text = bar.texts[key]
+  end
+  if text == "" then
+    return constants.button_width, known
+  end
+  local width = text and get_text_width(text) or constants.unknown_text_width
+  return math.max(constants.button_width, width + constants.button_text_padding), known
+end
+
+--- The width is kept until a button appears or disappears, or until the player changes the layout. This way, a button with a
+--- changing text does not move the panels.
+--- @return double
+local function get_bar_width(player, player_table, buttons)
+  local key = {}
+  for _, button in pairs(buttons) do
+    key[#key + 1] = button.visible and button.index or nil
+  end
+  key = table.concat(key, ",")
+  --- @type ButtonBar
+  local bar = player_table.button_bar
+  if not bar or bar.key ~= key then
+    bar = { key = key, measured = false, texts = {}, requests = {} }
+    player_table.button_bar = bar
+  end
+  if not bar.measured then
+    local width, measured = constants.button_bar_padding, true
+    for _, button in pairs(buttons) do
+      if button.visible then
+        local button_width, known = get_button_width(player, bar, button)
+        width, measured = width + button_width, measured and known
+      end
+    end
+    bar.measured = measured
+    if measured or not bar.width then
+      bar.width = width
+    end
+    if measured then
+      bar.texts, bar.requests = {}, {}
+    end
+  end
+  return bar.width
+end
+
+--- Measures the mod button bar again at the next update.
+function panel_layout.remeasure_bar(player_table)
+  local bar = player_table.button_bar
+  if bar then
+    bar.measured, bar.texts, bar.requests = false, {}, {}
+  end
+end
+
+--- @param e EventData.on_string_translated
+--- @return boolean handled
+function panel_layout.on_string_translated(player_table, e)
+  local bar = player_table.button_bar
+  local key = bar and bar.requests[e.id]
+  if not key then
+    return false
+  end
+  bar.requests[e.id] = nil
+  bar.texts[key] = e.result
+  return true
+end
+
+--- Whether remote view shows the list of surfaces, which is at the left of the mod button bar.
+--- @param player LuaPlayer
+local function has_surface_list(player)
+  if not player.game_view_settings.show_surface_list then
+    return false
+  end
+  local force = player.force
+  if force.is_space_platforms_unlocked() or next(force.platforms) then
+    return true
+  end
+  local count = 0
+  for name in pairs(prototypes.space_location) do
+    if force.is_space_location_unlocked(name) then
+      count = count + 1
+    end
+  end
+  for _, surface in pairs(game.surfaces) do
+    if not surface.planet and not surface.platform and not force.get_surface_hidden(surface) then
+      count = count + 1
+    end
+  end
+  return count > 1
+end
+
+--- @param player LuaPlayer
+--- @return PanelPlace bar The mod button bar
+--- @return PanelPlace button_zone
+local function get_bar(player, player_table, remote)
+  local buttons = mod_gui.get_button_flow(player).children
+  local x = 0
+  if remote then
+    x = has_surface_list(player) and constants.remote_view_left or constants.remote_view_border
+  end
+  local y, height = remote and constants.remote_view_top or 0, constants.button_bar_height
+  return { x = x, y = y, width = get_bar_width(player, player_table, buttons), height = height },
+    { x = x, y = y, width = constants.button_bar_padding + constants.button_width * #buttons, height = height }
+end
+
+--- @param player LuaPlayer
+--- @return PanelPlace
+local function get_block(player, screen_width, remote)
+  local view, height = player.game_view_settings, 0
+  if view.show_research_info then
+    height = height + constants.block_research
+  end
+  if view.show_side_menu then
+    height = height + constants.block_buttons
+  end
+  if view.show_minimap then
+    height = height + constants.block_minimap
+  end
+  local pins = view.show_pins_gui and #player.get_pins() or 0
+  if pins > 0 then
+    height = height + constants.block_pins_padding + constants.block_pin * math.min(pins, constants.block_pins_max)
+  end
+  if remote and view.show_map_view_options then
+    height = height + constants.block_map_options
+  end
+  if height > 0 then
+    height = height + constants.block_padding
+  end
+  local width = constants.side_panel_width + (remote and constants.remote_view_border or 0)
+  return { x = screen_width - width, y = remote and constants.remote_view_top or 0, width = width, height = height }
 end
 
 --- @param player LuaPlayer
 --- @return PanelArea
-function panel_layout.get_area(player, settings)
+function panel_layout.get_area(player, player_table)
+  local settings = player_table.settings
   local width, height, scale = panel_layout.get_screen_size(player)
   local remote = player.controller_type == defines.controllers.remote
-  local zone = get_button_zone(player)
-  local area = {
+  local bar, button_zone = get_bar(player, player_table, remote)
+  local block = get_block(player, width, remote)
+  local edge, top = remote and constants.remote_view_border or 0, bar.y
+  local bar_right, block_bottom = bar.x + bar.width, block.y + block.height
+
+  local top_right_y = top
+  local lines = (settings.adjust_for_ups and 1 or 0) + (settings.adjust_for_clock and 1 or 0)
+  if lines > 0 and not remote then
+    top_right_y = constants.indicator_margin + lines * constants.indicator_line_height
+  end
+
+  --- @type table<string, PanelRegion>
+  local regions = {
+    ["top-left"] = {
+      right = false,
+      column = false,
+      x = bar_right,
+      y = top,
+      width = block.x - bar_right,
+      full_width = width - edge - bar_right,
+    },
+    ["top-right"] = {
+      right = true,
+      column = false,
+      x = block.width,
+      y = top_right_y,
+      width = block.x - bar_right,
+      full_width = block.x - edge,
+    },
+    ["left-side"] = {
+      right = false,
+      column = true,
+      x = bar.x,
+      -- A horizontal panel next to the bar is slightly higher than the bar
+      y = top + constants.line_height,
+      width = block.x - bar.x,
+      full_width = width - edge - bar.x,
+    },
+    ["right-side"] = {
+      right = true,
+      column = true,
+      x = edge,
+      y = block_bottom,
+      width = width - 2 * edge,
+      full_width = width - 2 * edge,
+    },
+  }
+  for _, region in pairs(regions) do
+    region.height = height - region.y
+  end
+  return {
     context = remote and "remote" or "normal",
-    right = settings.position == "right",
     headers = settings.show_group_headers,
     screen_width = width,
     screen_height = height,
     scale = scale,
-    zone = zone,
+    bar = bar,
+    button_zone = button_zone,
+    block = block,
+    regions = regions,
+    key = string.format("%d,%d,%d,%d,%d,%d", width, height, bar.x, bar_right, block_bottom, top_right_y),
   }
-  if not area.right then
-    area.x, area.y = 0, constants.default_left_top + zone.y
-    area.width = width - constants.side_panel_width
-    area.full_width = area.width
-  else
-    area.x, area.y = constants.side_panel_width, 0
-    if remote then
-      area.x, area.y = area.x + constants.remote_view_border, constants.remote_view_top
-    else
-      local lines = (settings.adjust_for_ups and 1 or 0) + (settings.adjust_for_clock and 1 or 0)
-      if lines > 0 then
-        area.y = constants.indicator_margin + lines * constants.indicator_line_height
-      end
-    end
-    area.full_width = width - area.x - zone.x
-    area.width = area.full_width - zone.width
-  end
-  area.height = height - area.y
-  return area
 end
 
---- Identifies everything that can change the place of all panels at once.
+-- POSITION
+
+--- @param slot PanelSlot
 --- @param area PanelArea
---- @return string
-function panel_layout.get_environment_key(settings, area)
-  return table.concat({
-    math.floor(area.screen_width),
-    math.floor(area.screen_height),
-    math.floor(area.width),
-    settings.position,
-    settings.layout,
-    tostring(settings.show_group_headers),
-  }, ",")
+--- @return PanelPlace
+local function get_slot_place(slot, area)
+  local region = area.regions[slot.region]
+  return {
+    x = region.right and area.screen_width - region.x - slot.x - slot.width or region.x + slot.x,
+    y = region.y + slot.y,
+    width = slot.width,
+    height = slot.height,
+    vertical = slot.vertical,
+    right = region.right,
+    cascade = slot.cascade,
+  }
 end
 
---- The position of a panel on the screen. Never outside of the screen or in front of the mod button bar.
+--- The position of a panel on the screen. Never outside of the screen.
 --- @param area PanelArea
 --- @param size PanelSize
 --- @return double x
@@ -179,16 +408,33 @@ function panel_layout.get_position(panel, area, size)
   local place = panel.placement
   if not place then
     local slot = panel.slots[area.context]
-    place = { x = area.x + slot.x, y = area.y + slot.y, right = area.right, bottom = false }
+    local region = area.regions[slot.region]
+    place = { x = region.x + slot.x, y = region.y + slot.y, right = region.right, bottom = false }
   end
   local max_x, max_y = area.screen_width - size.width, area.screen_height - size.height
   local x = clamp(place.right and max_x - place.x or place.x, max_x)
   local y = clamp(place.bottom and max_y - place.y or place.y, max_y)
-  local zone = area.zone
+  -- Quick settings is opened from the mod button bar, so a moved panel cannot cover it
+  local zone = area.button_zone
   if overlaps({ x = x, y = y, width = size.width, height = size.height }, zone) then
     y = zone.y + zone.height
   end
   return x, y, place.right, place.bottom
+end
+
+--- Whether a panel covers the information that the game shows below the minimap while the player points at an entity.
+--- @param area PanelArea
+--- @return boolean
+function panel_layout.covers_entity_info(panel, area)
+  if panel.placement or panel.position ~= "right-side" then
+    return false
+  end
+  local block = area.block
+  local top = block.y + block.height
+  return overlaps(
+    get_slot_place(panel.slots[area.context], area),
+    { x = block.x, y = top, width = block.width, height = area.screen_height - top }
+  )
 end
 
 --- Describes a position as the distance to the edges of the screen, so that it stays valid on another screen.
@@ -211,43 +457,40 @@ end
 
 -- SLOTS
 
---- The places of the mod button bar and the other panels, relative to the default corner. Hidden panels keep their place.
+--- The places of the other panels and of the interface of the game, on the screen.
 local function get_used_places(panels, name, area)
-  local zone = area.zone
-  local used = {
-    {
-      x = area.right and area.screen_width - area.x - zone.x - zone.width or zone.x - area.x,
-      y = zone.y - area.y,
-      width = zone.width,
-      height = zone.height,
-    },
-  }
+  local used = { area.bar, area.block }
   for other_name, panel in pairs(panels) do
-    if other_name ~= name then
-      if not panel.placement then
-        used[#used + 1] = panel.slots[area.context]
-      elseif panel.size then
-        local size = panel.size
-        local x, y = panel_layout.get_position(panel, area, size)
+    if other_name ~= name and panel.enabled then
+      local slot = panel.slots[area.context]
+      if panel.placement then
+        local x, y, right = panel_layout.get_position(panel, area, panel.size)
         used[#used + 1] = {
-          x = area.right and area.screen_width - area.x - x - size.width or x - area.x,
-          y = y - area.y,
-          width = size.width,
-          height = size.height,
+          x = x,
+          y = y,
+          width = panel.size.width,
+          height = panel.size.height,
           vertical = panel.layout == "vertical",
+          right = right,
         }
+      elseif slot then
+        used[#used + 1] = get_slot_place(slot, area)
       end
     end
   end
   return used
 end
 
-local function is_free(place, used, width, height)
-  if place.x < 0 or place.y < 0 or place.y + place.height > height then
+local function is_free(slot, used, area, width, height, min_y)
+  if slot.x < 0 or slot.y < (min_y or 0) or slot.y + slot.height > height then
     return false
   end
   -- A panel can be wider than the available space
-  if place.x > 0 and place.x + place.width > width then
+  if slot.x > 0 and slot.x + slot.width > width then
+    return false
+  end
+  local place = get_slot_place(slot, area)
+  if place.x < 0 then
     return false
   end
   for _, other in pairs(used) do
@@ -258,24 +501,40 @@ local function is_free(place, used, width, height)
   return true
 end
 
+local function new_slot(panel, x, y)
+  return {
+    region = panel.position,
+    structure = panel.structure,
+    x = x,
+    y = y,
+    width = panel.size.width,
+    height = panel.size.height,
+    vertical = panel.layout == "vertical",
+  }
+end
+
+--- @param min_y double? Also searches above the region, as low as possible
 --- @return PanelSlot?
-local function find_free_slot(size, vertical, used, width, height)
+local function find_free_slot(panel, used, area, width, height, min_y)
+  local region = area.regions[panel.position]
   local xs, ys = { 0 }, { 0 }
   for _, other in pairs(used) do
-    xs[#xs + 1] = other.x + other.width
-    ys[#ys + 1] = other.y + other.height
+    xs[#xs + 1] = region.right and area.screen_width - region.x - other.x or other.x + other.width - region.x
+    ys[#ys + 1] = other.y + other.height - region.y
+  end
+  if min_y then
+    ys[#ys + 1] = height - panel.size.height
   end
   local best, best_first, best_second
   for _, x in pairs(xs) do
     for _, y in pairs(ys) do
-      local slot = { x = x, y = y, width = size.width, height = size.height, vertical = vertical }
-      -- Horizontal panels fill rows, vertical panels fill columns
-      local first, second = vertical and x or y, vertical and y or x
-      if
-        (not best or first < best_first or (first == best_first and second < best_second))
-        and is_free(slot, used, width, height)
-      then
-        best, best_first, best_second = slot, first, second
+      -- The direction only depends on the position, not on the layout of the panel
+      local first, second = region.column and x or y, region.column and (min_y and -y or y) or x
+      if not best or first < best_first or (first == best_first and second < best_second) then
+        local slot = new_slot(panel, x, y)
+        if is_free(slot, used, area, width, height, min_y) then
+          best, best_first, best_second = slot, first, second
+        end
       end
     end
   end
@@ -289,31 +548,31 @@ local function get_handle(place, area)
     local y = area.headers and place.y or place.y + place.height - size
     return { x = place.x, y = y, width = place.width, height = size }
   end
-  -- At the left, or at the side away from the corner if there is no header
-  local near = area.headers and not area.right
-  return { x = near and place.x or place.x + place.width - size, y = place.y, width = size, height = place.height }
+  -- At the left, unless the panel has no header and stays at the left edge
+  local left = area.headers or place.right
+  return { x = left and place.x or place.x + place.width - size, y = place.y, width = size, height = place.height }
 end
 
 --- Without enough space, panels are in front of each other. Keeps the handles of the other panels visible if possible.
 --- @return PanelSlot
-local function find_cascade_slot(size, vertical, used, area)
+local function find_cascade_slot(panel, used, area)
+  local region = area.regions[panel.position]
   local best, best_cost
-  local cascade = 1
-  local handles = {}
+  local cascade, handles = 1, {}
   for i, other in pairs(used) do
     handles[i] = get_handle(other, area)
     cascade = math.max(cascade, (other.cascade or 0) + 1)
   end
   local step = constants.cascade_step
-  for y = 0, math.max(0, area.height - size.height), step do
-    for x = 0, math.max(0, area.width - size.width), step do
-      local slot = { x = x, y = y, width = size.width, height = size.height, vertical = vertical, cascade = cascade }
-      local cost = 0
+  for y = 0, math.max(0, region.height - panel.size.height), step do
+    for x = 0, math.max(0, region.full_width - panel.size.width), step do
+      local slot = new_slot(panel, x, y)
+      slot.cascade = cascade
+      local place, cost = get_slot_place(slot, area), 0
       for i, other in pairs(used) do
-        local handle = handles[i]
-        local covered = get_overlap(slot, handle)
-        cost = cost + get_overlap(slot, other) + 100 * covered
-        if covered >= handle.width * handle.height then
+        local covered = get_overlap(place, handles[i])
+        cost = cost + get_overlap(place, other) * (i <= 2 and 20 or 1) + 100 * covered
+        if covered >= handles[i].width * handles[i].height then
           -- This panel could not be moved anymore
           cost = cost + 1e7
         end
@@ -326,31 +585,82 @@ local function find_cascade_slot(size, vertical, used, area)
   return best
 end
 
---- Gives a panel a slot if it has none, or if it does not fit in its slot anymore.
---- @param size PanelSize
---- @param vertical boolean
+--- Gives every panel that was not moved by the player a slot at its default position.
+---
+--- - Moving a panel, or resetting only that panel, never moves another panel
+--- - A change in the settings of a panel, or in the interface of the game, for example another pin, assigns every slot again.
+---   This closes the gaps, and the result does not depend on the order of the changes
+--- @param panels table<string, DashboardPanel>
+--- @param area PanelArea
 --- @return boolean changed
-function panel_layout.assign_slot(panels, name, area, size, vertical)
-  local panel = panels[name]
-  local slot = panel.slots[area.context]
-  if slot and slot.width == size.width and slot.height == size.height then
-    return false
+function panel_layout.arrange(player_table, panels, area)
+  local context = area.context
+  -- Whether the slots have to be assigned again
+  local outdated = { normal = false, remote = false }
+
+  local environment = player_table.environment or {}
+  player_table.environment = environment
+  if environment[context] and environment[context] ~= area.key then
+    outdated[context] = true
   end
-  local used = get_used_places(panels, name, area)
-  if slot then
-    local resized = { x = slot.x, y = slot.y, width = size.width, height = size.height, vertical = vertical }
-    if is_free(resized, used, area.full_width, area.height) then
-      panel.slots[area.context] = resized
-      return true
+  environment[context] = area.key
+
+  for _, panel in pairs(panels) do
+    local slot = panel.slots[context]
+    if panel.placement then
+      panel.slots = {}
+    elseif not panel.enabled then
+      for slot_context in pairs(panel.slots) do
+        outdated[slot_context] = true
+      end
+      panel.slots, panel.reset = {}, nil
+    elseif not slot then
+      if not (panel.reset and panel.reset[context]) then
+        outdated[context] = true
+      end
+    elseif slot.region ~= panel.position or (slot.structure and slot.structure ~= panel.structure) then
+      outdated[context] = true
+    else
+      slot.structure = panel.structure
+      slot.width, slot.height = panel.size.width, panel.size.height
+      slot.vertical = panel.layout == "vertical"
+      -- Places of an older version can be in front of the interface of the game
+      local place = get_slot_place(slot, area)
+      if not slot.cascade and (overlaps(place, area.bar) or overlaps(place, area.block)) then
+        outdated[context] = true
+      end
     end
   end
-  panel.slots[area.context] =
-    -- Only in front of the quickbar or below the mod button bar if there is no other place
-    find_free_slot(size, vertical, used, area.width, area.height - constants.quickbar_height)
-    or find_free_slot(size, vertical, used, area.width, area.height)
-    or find_free_slot(size, vertical, used, area.full_width, area.height)
-    or find_cascade_slot(size, vertical, used, area)
-  return true
+
+  for _, panel in pairs(panels) do
+    for slot_context in pairs(panel.slots) do
+      if outdated[slot_context] then
+        panel.slots[slot_context] = nil
+      end
+    end
+  end
+
+  local changed = false
+  for _, group in ipairs(groups) do
+    local panel = panels[group.name]
+    if panel.enabled and not panel.placement and not panel.slots[context] then
+      local region = area.regions[panel.position]
+      local used = get_used_places(panels, group.name, area)
+      panel.slots[context] =
+        -- Only in front of the quickbar or below the other parts of the interface if there is no other place
+        find_free_slot(panel, used, area, region.width, region.height - constants.quickbar_height)
+        or find_free_slot(panel, used, area, region.width, region.height)
+        or find_free_slot(panel, used, area, region.full_width, region.height)
+        -- Next to the minimap or the mod button bar if there is not enough space below it
+        or (region.column and find_free_slot(panel, used, area, region.full_width, region.height, area.bar.y - region.y))
+        or find_cascade_slot(panel, used, area)
+      if panel.reset then
+        panel.reset[context] = nil
+      end
+      changed = true
+    end
+  end
+  return changed
 end
 
 return panel_layout

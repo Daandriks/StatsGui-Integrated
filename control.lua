@@ -1,10 +1,10 @@
 local constants = require("constants")
-local groups = require("groups")
 
 local dashboard = require("scripts.dashboard")
 local dashboard_migration = require("scripts.dashboard-migration")
 local electric_network = require("scripts.electric-network")
 local external_sensors = require("scripts.external-sensors")
+local panel_layout = require("scripts.panel-layout")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
 local quick_settings = require("scripts.quick-settings")
@@ -72,8 +72,12 @@ script.on_configuration_changed(function()
     player_data.migrate_stats_window(player_table)
     quick_settings.add_button(player)
     quick_settings.close(player_table)
+    local migrate = not player_table.has_group_settings
+    player_data.migrate_group_settings(player, player_table)
     player_data.update_settings(player, player_table)
-    dashboard_migration.migrate(player, player_table)
+    if migrate then
+      dashboard_migration.migrate(player, player_table)
+    end
     -- Rebuild the panels, because the groups or the stats of other mods may have changed
     dashboard.destroy(player_table)
     refresh(player, player_table)
@@ -117,17 +121,53 @@ end)
 
 -- SETTINGS
 
+-- Settings that do not change the layout
+local other_settings = {
+  ["statsgui-hide-panels-on-entity-hover"] = true,
+  ["statsgui-lock-position"] = true,
+  ["statsgui-show-playtime-in-days"] = true,
+}
+
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
   if string.sub(e.setting, 1, 9) ~= "statsgui-" or not e.player_index then
     return
   end
   local player, player_table = get_player(e.player_index)
-  if player then
+  if player and not player_table.is_migrating then
+    if not other_settings[e.setting] then
+      panel_layout.remeasure_bar(player_table)
+    end
     refresh(player, player_table)
   end
 end)
 
+-- INTERFACE OF THE GAME
+
+script.on_event(defines.events.on_selected_entity_changed, function(e)
+  local player, player_table = get_player(e.player_index)
+  if player then
+    dashboard.update_hover(player, player_table)
+  end
+end)
+
+script.on_event(defines.events.on_string_translated, function(e)
+  local player, player_table = get_player(e.player_index)
+  if player and panel_layout.on_string_translated(player_table, e) then
+    update_dashboard(player, player_table)
+  end
+end)
+
 -- TICK
+
+-- there is no event for the moment at which the panels are shown again
+script.on_nth_tick(10, function()
+  for _, player in pairs(game.connected_players) do
+    local player_table = storage.players[player.index]
+    if player_table.hovering then
+      dashboard.update_hover(player, player_table)
+    end
+  end
+end)
 
 -- update stats once per second
 script.on_nth_tick(60, function()
@@ -178,22 +218,20 @@ local gui_actions = {
     quick_settings.select(player, player_table, element.tags.category)
   end,
   ["layout"] = function(player, _, element)
-    player.mod_settings["statsgui-layout-" .. element.tags.group] =
+    player.mod_settings["statsgui-panel-layout-" .. element.tags.group] =
       { value = element.switch_state == "left" and "horizontal" or "vertical" }
   end,
+  ["position"] = function(player, _, element)
+    player.mod_settings["statsgui-panel-position-" .. element.tags.group] =
+      { value = constants.positions[element.selected_index] }
+  end,
   ["reset-layout"] = function(player, player_table, element)
-    local name = element.tags.group
-    player.mod_settings["statsgui-layout-" .. name] = { value = "default" }
-    dashboard.reset_position(player_table, name)
+    dashboard.reset_position(player_table, element.tags.group)
     refresh(player, player_table)
   end,
   ["reset-all-layouts"] = function(player, player_table)
-    player.mod_settings["statsgui-position"] = { value = "right" }
-    player.mod_settings["statsgui-layout"] = { value = "horizontal" }
-    for _, group in pairs(groups) do
-      player.mod_settings["statsgui-layout-" .. group.name] = { value = "default" }
-    end
     dashboard.reset_position(player_table)
+    panel_layout.remeasure_bar(player_table)
     refresh(player, player_table)
   end,
   ["automatic-network"] = function(player, player_table, element)
@@ -229,6 +267,10 @@ end)
 
 script.on_event(defines.events.on_gui_switch_state_changed, function(e)
   on_gui_action(e, { switch = true })
+end)
+
+script.on_event(defines.events.on_gui_selection_state_changed, function(e)
+  on_gui_action(e, { ["drop-down"] = true })
 end)
 
 --- Selects the network of the electric pole or space platform that the player opened after clicking "Select network".

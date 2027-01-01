@@ -6,6 +6,7 @@ function player_data.init(player_index)
   storage.players[player_index] = {
     settings = {},
     networks = {},
+    has_group_settings = true,
   }
 end
 
@@ -16,8 +17,32 @@ function player_data.migrate_single_line(player)
   local mod_settings = player.mod_settings
   if not mod_settings["statsgui-single-line"].value then
     mod_settings["statsgui-single-line"] = { value = true }
-    mod_settings["statsgui-layout"] = { value = "vertical" }
+    for _, group in pairs(groups) do
+      mod_settings["statsgui-panel-layout-" .. group.name] = { value = "vertical" }
+    end
   end
+end
+
+--- Carries the position and the default layout of 1.2.0, which were for all groups, over to every group.
+--- Only for existing saves, for the same reason as above.
+--- Every change raises an event while the other settings are still the old ones, see `is_migrating`.
+function player_data.migrate_group_settings(player, player_table)
+  if player_table.has_group_settings then
+    return
+  end
+  player_table.is_migrating = true
+  local mod_settings = player.mod_settings
+  local position = mod_settings["statsgui-position"].value == "left" and "left-side" or "top-right"
+  for _, group in pairs(groups) do
+    local layout = mod_settings["statsgui-layout-" .. group.name].value
+    if layout == "default" then
+      layout = mod_settings["statsgui-layout"].value
+    end
+    mod_settings["statsgui-panel-position-" .. group.name] = { value = position }
+    mod_settings["statsgui-panel-layout-" .. group.name] = { value = layout }
+  end
+  player_table.is_migrating = nil
+  player_table.has_group_settings = true
 end
 
 --- Removes the panel of 1.0.0, which the panels replace.
@@ -41,22 +66,22 @@ function player_data.update_settings(player, player_table)
   local settings = {
     adjust_for_clock = mod_settings["statsgui-adjust-for-clock"].value,
     adjust_for_ups = mod_settings["statsgui-adjust-for-fps-ups"].value,
-    layout = mod_settings["statsgui-layout"].value,
+    hide_on_hover = mod_settings["statsgui-hide-panels-on-entity-hover"].value,
     lock_position = mod_settings["statsgui-lock-position"].value,
-    position = mod_settings["statsgui-position"].value,
     show_dashboard = mod_settings["statsgui-show-dashboard"].value,
     show_group_headers = mod_settings["statsgui-show-group-headers"].value,
     -- Whether a visible group needs an electric network
     electric_network = false,
     groups = {},
     layouts = {},
+    positions = {},
   }
 
   for _, group in pairs(groups) do
     local shown = mod_settings["statsgui-show-group-" .. group.name].value
     settings.groups[group.name] = shown
-    local layout = mod_settings["statsgui-layout-" .. group.name].value
-    settings.layouts[group.name] = layout == "default" and settings.layout or layout
+    settings.layouts[group.name] = mod_settings["statsgui-panel-layout-" .. group.name].value
+    settings.positions[group.name] = mod_settings["statsgui-panel-position-" .. group.name].value
     if shown and group.electric_network then
       settings.electric_network = true
     end
