@@ -29,7 +29,7 @@ Limited to:
 
 ## Version 1.3.0: Extended Statistics
 
-Planned, in development. All nine categories are part of this version. Every new category and statistic is turned off by default, and existing dashboards stay the same.
+Built and in testing, not published yet. All nine categories are part of this version. Every new category and statistic is turned off by default, and existing dashboards stay the same.
 
 | Category | Statistics |
 | --- | --- |

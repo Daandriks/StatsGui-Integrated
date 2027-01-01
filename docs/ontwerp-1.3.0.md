@@ -90,6 +90,8 @@ Twee punten in 1.2.1 voldoen hier nog niet aan, en die pas ik aan:
 
 Met alles aan is dat ongeveer 0,16 ms van de 16,7 ms per tick. Het doel is hooguit 0,7 ms voor het zwaarste blok. Voor beschadigde gebouwen is dat nog niet gehaald: het volste blok kostte 1,5 tot 2,5 ms. Daar verkleint de mod een vol blok vanzelf in de volgende ronde. In fase 5 meet ik of het doel klopt.
 
+**Uitkomst van fase 4 en 5.** Labs en ontbrekende bouwmaterialen hebben elk een eigen ronde, dus er zijn zeven rondes. De blokken zijn vierkant. Een blok met veel andere gebouwen wordt ook gesplitst. De metingen staan in [testchecklist.md](testchecklist.md).
+
 Op een grotere kaart, of als spelers verschillende planeten bekijken, duurt een ronde langer. De belasting per tick blijft gelijk. De tooltip noemt de werkelijke duur van de laatste ronde.
 
 ## 6. Alle statistieken

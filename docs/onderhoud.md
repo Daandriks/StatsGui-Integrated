@@ -101,7 +101,16 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 | `scripts/dashboard-migration.lua` | Zet de panelen van 1.2.0 en het dashboard van 1.1.0 om |
 | `scripts/quick-settings.lua` | De knop in de modbalk en het venster Quick settings |
 | `scripts/electric-network.lua` | Bepaalt welk stroomnetwerk een speler ziet |
-| `scripts/stats.lua` | De waarde van elke statistiek |
+| `scripts/stats.lua`, `scripts/stats/` | De waarde van elke statistiek, per categorie |
+| `scripts/metrics.lua` | Bepaalt welke statistieken nodig zijn en wanneer ze worden ververst |
+| `scripts/cells.lua` | Maakt van de gekozen statistieken en producten de cellen van een paneel |
+| `scripts/scan.lua` | Telt gebouwen in kleine blokken, hooguit een blok per tick |
+| `scripts/counters.lua` | Telt gebeurtenissen: raketten, doden, verloren gebouwen en afstand |
+| `scripts/selections.lua`, `scripts/selection-settings.lua` | De gekozen producten, en de keuzelijsten in Quick settings |
+| `scripts/production-flow.lua` | Leest productie en verbruik per periode en kwaliteit |
+| `scripts/logistic-network.lua` | Bepaalt welk logistiek netwerk een speler ziet |
+| `scripts/surfaces.lua` | De gegenereerde delen en de naam van een planeet of platform |
+| `scripts/tooltips.lua` | De tooltips, met eenheid, periode en herkomst |
 | `scripts/sensor/` | De berekeningen van de originele mod, gebruikt door `stats.lua` |
 | `scripts/external-sensors.lua` | Statistieken van andere mods |
 | `scripts/player-data.lua` | Leest de instellingen per speler en zet gegevens van oude versies om |
@@ -111,7 +120,7 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 ### Een statistiek of groep toevoegen
 
 1. Voeg de statistiek of groep toe aan `groups.lua`.
-2. Voeg de berekening toe aan `scripts/stats.lua`.
+2. Voeg de berekening toe aan het bestand van de categorie in `scripts/stats/`. In `groups.lua` bepalen `scope` (wie dezelfde waarde deelt), `rate` (hoe vaak) en `scan` (welke telronde) wanneer die draait.
 3. Voeg de teksten toe aan `locale/en`:
 
 | Voor | Onder | Tekst |
@@ -126,6 +135,13 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 Is de naam van een groep langer dan ongeveer 11 tekens, zoals Environment? Geef de groep dan in `groups.lua` een `header_width`, bijvoorbeeld 112. De naam wordt nooit afgekapt, maar zonder deze waarde klopt de berekende breedte niet en kunnen panelen elkaar iets overlappen.
 
 Het paneel, de instellingen voor positie en layout, de categorie in Quick settings en de resetknoppen komen er daarna vanzelf bij.
+
+### Hoe de metingen werken
+
+- Alleen statistieken die een verbonden speler ziet, worden berekend. Spelers in hetzelfde team en op dezelfde planeet delen een waarde.
+- Tellingen over een hele planeet gaan in blokken van 256 tegels. Een vol blok wordt tot 16 tegels gesplitst. Alleen gegenereerde delen van de kaart tellen mee.
+- De gebeurtenis voor elke tick is alleen actief zolang er iets te tellen is. Roep na het laden altijd `scan.register` aan, anders lopen server en speler uit elkaar.
+- De getallen staan onder "COUNTING" in `constants.lua`.
 
 ### Hoe de plaatsing werkt
 

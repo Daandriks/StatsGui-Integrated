@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.0
+Date: 2027-01-01
+  Major Features:
+    - Added more than 90 stats, and the groups Research, Production, Logistics, Defense, Environment, Player and Multiplayer. Everything that is new is turned off by default, and existing dashboards stay the same.
+    - Choose your own items, fluids, recipes, science packs and stocks in Quick settings, including those of other mods, with the quality, the period and a target or minimum amount.
+  Features:
+    - General: current planet, session duration and game speed.
+    - Electricity: power reserve, estimated battery runtime, stored energy, charging and discharging rate, solar contribution and connected electric networks.
+    - The logistics stats follow the surface you are viewing. The network with the most robots is selected automatically, and you can select another network for each surface.
+    - Panels with the vertical layout use more columns if the stats do not fit below each other on the screen.
+    - A value is only red, or has a warning icon, if there is a problem.
+  Changes:
+    - Stats are only calculated while a player can see them. Evolution is updated every 5 seconds instead of every second.
+---------------------------------------------------------------------------------------------------
 Version: 1.2.1
 Date: 2027-01-01
   Features:

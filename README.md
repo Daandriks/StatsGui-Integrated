@@ -6,37 +6,88 @@ This is a fork of [Stats GUI](https://codeberg.org/raiguard/StatsGui) by raiguar
 
 ## Statistics
 
-The statistics are divided into groups. Each group has its own panel, which can be moved, laid out and hidden without affecting the others. Each group and each statistic can be turned on or off per player.
+The statistics are divided into groups. Each group has its own panel, which can be moved, laid out and hidden without affecting the others. Each group and each statistic can be turned on or off per player. Everything except the first line of General is off by default.
 
 **General**
 
-- Estimated remaining research time
-- Position (off by default)
-- Evolution
-- Nearby pollution (off by default)
-- Playtime
-- Time of day and day number
+- Estimated remaining research time, evolution, playtime, time of day and day number (on by default)
+- Position, nearby pollution, current planet, session duration, game speed
 
-**Electricity** (off by default)
+**Electricity**
 
-- Power consumption: the power delivered right now, including power used to charge accumulators
-- Available power: the power that can be produced right now, including power from discharging accumulators
-- Power satisfaction: delivered power compared to the requested power, red below 100%
-- Power utilization: delivered power compared to the available power
-- Accumulator charge
+- Power consumption, available power, power satisfaction, power utilization, power reserve
+- Accumulator charge, estimated battery runtime, stored energy, charging rate, discharging rate
+- Solar contribution, connected electric networks
+
+**Research**
+
+- Current research, progress, time until it is finished, research queue, completed technologies
+- Science packs produced and consumed per minute, for the science packs that you select
+- Active labs, lab utilization, laboratory productivity bonus, laboratory speed bonus
+
+**Production**
+
+- Production, consumption, net balance and production target of the items that you select
+- Production and consumption of the fluids that you select
+- Active assembling machines, machines lacking ingredients, machines with full output
+- Mining productivity bonus, recipe productivity bonus, belt stack size
+- Rockets launched, rockets launched per hour
+
+**Logistics**
+
+- Total, available and utilization of logistic robots and construction robots
+- Pending construction jobs, missing construction items
+- Stock of the items that you select, low stock warning, storage utilization
+- Total trains, trains without path, trains without fuel
+- Logistic robot speed bonus, logistic robot cargo bonus, total logistic networks
+
+**Defense**
+
+- Enemy evolution, enemies killed, enemies killed per minute, enemy nests destroyed
+- Buildings under attack, buildings lost to enemies, damaged buildings, active military alerts
+- Turrets without ammunition, ammunition consumption, artillery range bonus
+
+**Environment**
+
+- Total pollution, pollution produced, pollution absorbed, pollution absorbed by enemies, net pollution growth, local pollution
+- Solar intensity, time until sunrise, time until sunset, planet gravity
+
+**Player**
+
+- Health, energy shield, personal battery charge, personal roboport charge, personal construction robots
+- Inventory usage, free inventory slots, vehicle speed, vehicle fuel
+- Running speed, movement speed bonus, distance travelled, deaths
+
+**Multiplayer**
+
+- Connected players, online teammates, player locations, total registered players
+- Personal playtime, current session duration
 
 ## Quick settings
 
 The button with the bar chart in the mod button bar opens Quick settings. It changes the same settings as Factorio's own mod settings window.
 
 - **Dashboard**: the settings for all panels, and "Reset all layouts".
-- **General, Electricity**: the default position, the default layout and the statistics of that group, and "Reset layout" for only that group.
+- **Each group**: the default position, the default layout and the statistics of that group, and "Reset layout" for only that group.
 
 Resetting puts panels back at their own default position. It does not change any settings.
 
+## Choosing items and networks
+
+Some stats need a choice, which you make in Quick settings below the stats of that group:
+
+- **Items, fluids, recipes, science packs and stocks**: up to 20 of each, including those of other mods. Choose the quality, the period, and for items and stocks a target or minimum amount.
+- **Logistic network**: the network with the most robots is selected automatically. To select another one, click "Select network" and then a roboport.
+
+## How values are measured
+
+The tooltip of every stat shows the unit, the period and whether the value is an estimate or is counted since this version was added to the save.
+
+To keep the game fast, buildings are counted in small steps. Such a value shows "–" until the first round is finished, after 10 seconds to a minute, or later in a very large factory. The tooltip shows how long the last round took. Stats that are turned off are not calculated.
+
 ## Electric networks
 
-The electricity stats are about the planet or space platform that you are viewing, also in remote view.
+Most electricity stats are about the planet or space platform that you are viewing, also in remote view.
 
 - **Automatic** (default): the mod monitors the network with the highest power consumption. It keeps that network during outages and production stops, and only changes it if the network disappears or if another network becomes more than twice as large.
 - **Selected by you**: click "Select network" in Quick settings and then an electric pole. On a space platform, open the electric network from the hub. The mod never replaces a network that you selected. If it no longer exists, the stats show a red "–".
@@ -83,7 +134,11 @@ Other mods can add custom sensors via the same `StatsGui` remote interface as th
 - Panels at the right side can still cover the entity information if you moved them there yourself.
 - The width of buttons with a text of other mods is estimated, so there can be a small gap next to the mod button bar.
 - On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
-- A save that was saved with version 1.2.1 cannot be used with an older version of this mod.
+- Not all stats fit on one screen at the same time. Panels can overlap if you turn on almost everything.
+- Counted events, such as rockets per hour, deaths, distance travelled and buildings lost, start at zero in existing saves.
+- Ammunition consumption also includes ammunition that is used in recipes.
+- With several teams, pending construction jobs includes trees and rocks that another team marked.
+- A save that was saved with version 1.3.0 cannot be used with an older version of this mod.
 - The new texts of this fork are only available in English.
 
 ## Credits and development
