@@ -642,6 +642,44 @@ local groups = {
       { name = "gravity", scope = "planet", rate = 30, icon = "virtual-signal/down-arrow", width = 40 },
     },
   },
+  {
+    name = "player",
+    enabled = false,
+    stats = {
+      { name = "battery-charge", scope = "player", icon = "item/battery-equipment", width = 46, name_width = 166 },
+      {
+        name = "roboport-charge",
+        scope = "player",
+        icon = "item/personal-roboport-equipment",
+        width = 46,
+        name_width = 172,
+      },
+      { name = "personal-robots", scope = "player", icon = "item/construction-robot", width = 64, name_width = 194 },
+      { name = "inventory-usage", scope = "player", icon = "item/steel-chest", width = 46 },
+      { name = "free-slots", scope = "player", icon = "item/wooden-chest", width = 30, name_width = 142 },
+      { name = "health", scope = "player", icon = "virtual-signal/signal-heart", width = 70 },
+      { name = "shield", scope = "player", icon = "item/energy-shield-equipment", width = 76 },
+      { name = "vehicle-speed", scope = "player", icon = "item/car", width = 70 },
+      { name = "vehicle-fuel", scope = "player", icon = "virtual-signal/signal-fuel", width = 46 },
+      { name = "deaths", scope = "player", mark = "installed", icon = "virtual-signal/signal-skull", width = 36 },
+      { name = "running-speed", scope = "player", icon = "entity/character", width = 70 },
+      {
+        name = "distance",
+        scope = "player",
+        mark = "installed",
+        icon = "virtual-signal/signal-map-marker",
+        width = 76,
+      },
+      {
+        name = "movement-bonus",
+        scope = "player",
+        rate = 5,
+        icon = "item/exoskeleton-equipment",
+        width = 50,
+        name_width = 144,
+      },
+    },
+  },
 }
 
 for _, group in ipairs(groups) do
