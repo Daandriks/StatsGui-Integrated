@@ -9,6 +9,8 @@ function counters.init()
   storage.counting_since = storage.counting_since or game.ticks_played
   --- @type table<uint, uint[]> Ticks of the launches in the last hour, by the index of the force
   storage.rocket_launches = storage.rocket_launches or {}
+  --- @type table<uint, table<uint, uint>> By the index of the force and the surface
+  storage.lost_buildings = storage.lost_buildings or {}
 end
 
 --- @param force LuaForce
@@ -65,9 +67,109 @@ function counters.on_forces_merged(e)
   for _, tick in pairs(added or {}) do
     launches[#launches + 1] = tick
   end
+  local lost = storage.lost_buildings[e.destination.index] or {}
+  for surface_index, count in pairs(storage.lost_buildings[e.source_index] or {}) do
+    lost[surface_index] = (lost[surface_index] or 0) + count
+  end
+  storage.lost_buildings[e.destination.index] = lost
+  storage.lost_buildings[e.source_index] = nil
   table.sort(launches)
   storage.rocket_launches[e.destination.index] = launches
   storage.rocket_launches[e.source_index] = nil
+end
+
+-- BUILDINGS
+
+-- Everything that often dies and is not a building, so that the event is not raised for it
+local other_types = {
+  "asteroid",
+  "capture-robot",
+  "cargo-pod",
+  "character",
+  "cliff",
+  "combat-robot",
+  "construction-robot",
+  "fish",
+  "logistic-robot",
+  "plant",
+  "segment",
+  "segmented-unit",
+  "simple-entity",
+  "spider-leg",
+  "spider-unit",
+  "tree",
+  "turret",
+  "unit",
+  "unit-spawner",
+}
+
+--- @type LuaEntityDiedEventFilter[]
+counters.entity_died_filters = {}
+for i, type in ipairs(other_types) do
+  counters.entity_died_filters[i] = { filter = "type", type = type, invert = true, mode = "and" }
+end
+
+--- @param e EventData.on_entity_died
+function counters.on_entity_died(e)
+  local entity, force = e.entity, e.force
+  if not force or not entity.prototype.is_building or not force.is_enemy(entity.force) then
+    return
+  end
+  local force_index, surface_index = entity.force.index, entity.surface.index
+  local lost = storage.lost_buildings[force_index]
+  if not lost then
+    lost = {}
+    storage.lost_buildings[force_index] = lost
+  end
+  lost[surface_index] = (lost[surface_index] or 0) + 1
+end
+
+--- @param force LuaForce
+--- @param surface LuaSurface
+--- @return uint
+function counters.get_lost_buildings(force, surface)
+  local lost = storage.lost_buildings[force.index]
+  return lost and lost[surface.index] or 0
+end
+
+function counters.on_surface_deleted(surface_index)
+  for _, lost in pairs(storage.lost_buildings) do
+    lost[surface_index] = nil
+  end
+end
+
+-- PLAYER
+
+--- @param player_table table
+function counters.init_player(player_table)
+  player_table.deaths = player_table.deaths or 0
+  --- In tiles, which are 1 meter
+  player_table.distance = player_table.distance or 0
+end
+
+--- @param player_table table
+function counters.on_player_died(player_table)
+  player_table.deaths = player_table.deaths + 1
+end
+
+-- More than what is possible within a tile, so this was a teleport
+local max_step = 16
+
+--- Called for every tile, also in a vehicle. The straight lines between these points are a bit shorter than the real
+--- distance.
+--- @param player LuaPlayer
+--- @param player_table table
+function counters.on_player_moved(player, player_table)
+  local position, surface_index = player.physical_position, player.physical_surface_index
+  local last = player_table.last_position
+  if last and last.surface_index == surface_index then
+    local x, y = position.x - last.x, position.y - last.y
+    local step = math.sqrt(x * x + y * y)
+    if step <= max_step then
+      player_table.distance = player_table.distance + step
+    end
+  end
+  player_table.last_position = { x = position.x, y = position.y, surface_index = surface_index }
 end
 
 -- SESSION

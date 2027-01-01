@@ -67,6 +67,23 @@ kinds.labs = {
   end,
 }
 
+kinds.turrets = {
+  priority = 1,
+  duration = 10 * 60,
+  limit = 500,
+  get_filters = function(force)
+    return { { type = { "ammo-turret", "artillery-turret" }, force = force } }
+  end,
+  new_result = function()
+    return { empty = 0 }
+  end,
+  read = function(turret, result)
+    if turret.status == status.no_ammo then
+      result.empty = result.empty + 1
+    end
+  end,
+}
+
 -- Furnaces and rocket silos are only included in the problems, because they are not assembling machines
 kinds.machines = {
   priority = 2,
@@ -189,10 +206,54 @@ kinds.storage = {
       result.networks[network.network_id] = slots
     end
     local inventory = chest.get_inventory(defines.inventory.chest)
+    local open_slots = inventory.supports_bar() and inventory.get_bar() - 1 or #inventory
+    if open_slots >= #inventory then
+      slots.total = slots.total + #inventory
+      slots.empty = slots.empty + inventory.count_empty_stacks()
+      return
+    end
     -- Without the slots that the player closed with the red bar
-    local size = inventory.supports_bar() and inventory.get_bar() - 1 or #inventory
-    slots.total = slots.total + math.min(size, #inventory)
-    slots.empty = slots.empty + inventory.count_empty_stacks(false)
+    slots.total = slots.total + open_slots
+    for i = 1, open_slots do
+      if not inventory[i].valid_for_read then
+        slots.empty = slots.empty + 1
+      end
+    end
+  end,
+}
+
+--- @type string[]?
+local building_types
+
+local function get_building_types()
+  if not building_types then
+    building_types = {}
+    local seen = {}
+    for _, prototype in pairs(prototypes.entity) do
+      if prototype.is_building and not seen[prototype.type] then
+        seen[prototype.type] = true
+        building_types[#building_types + 1] = prototype.type
+      end
+    end
+  end
+  return building_types
+end
+
+kinds.damage = {
+  priority = 5,
+  duration = 60 * 60,
+  limit = 800,
+  get_filters = function(force)
+    return { { type = get_building_types(), force = force } }
+  end,
+  new_result = function()
+    return { damaged = 0 }
+  end,
+  read = function(building, result)
+    local ratio = building.get_health_ratio()
+    if ratio and ratio < 1 then
+      result.damaged = result.damaged + 1
+    end
   end,
 }
 

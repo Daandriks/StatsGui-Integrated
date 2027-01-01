@@ -3,6 +3,7 @@ local player_data = {}
 local groups = require("groups")
 
 local cells = require("scripts.cells")
+local counters = require("scripts.counters")
 local selections = require("scripts.selections")
 
 function player_data.init(player_index)
@@ -15,6 +16,7 @@ function player_data.init(player_index)
     values = {},
     session_start = game.ticks_played,
   }
+  counters.init_player(storage.players[player_index])
 end
 
 --- Carries the "single line" setting of the original mod over to the layout setting.
@@ -71,6 +73,7 @@ end
 --- Adds what is new in 1.3.0.
 function player_data.migrate_counters(player_table)
   player_table.logistic_networks = player_table.logistic_networks or {}
+  counters.init_player(player_table)
   player_table.session_start = player_table.session_start or game.ticks_played
 end
 

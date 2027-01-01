@@ -39,7 +39,11 @@ do
   for _, group in ipairs(groups) do
     for _, stat in ipairs(group.stats) do
       offset = offset + 1
-      offsets[stat.name] = offset
+      local shared = stat.reads and "reads/" .. stat.reads
+      offsets[stat.name] = shared and offsets[shared] or offset
+      if shared then
+        offsets[shared] = offsets[stat.name]
+      end
     end
   end
 end

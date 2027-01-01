@@ -133,6 +133,14 @@ script.on_event({
   defines.events.on_player_display_scale_changed,
 }, update_player)
 
+script.on_event(defines.events.on_player_died, function(e)
+  counters.on_player_died(storage.players[e.player_index])
+end)
+
+script.on_event(defines.events.on_player_changed_position, function(e)
+  counters.on_player_moved(game.get_player(e.player_index), storage.players[e.player_index])
+end)
+
 -- RESEARCH
 
 script.on_event({
@@ -153,6 +161,10 @@ end)
 
 script.on_event(defines.events.on_rocket_launched, counters.on_rocket_launched)
 
+-- DEFENSE
+
+script.on_event(defines.events.on_entity_died, counters.on_entity_died, counters.entity_died_filters)
+
 -- SURFACES AND FORCES
 
 script.on_event(defines.events.on_chunk_generated, surfaces.on_chunk_generated)
@@ -160,6 +172,7 @@ script.on_event(defines.events.on_chunk_generated, surfaces.on_chunk_generated)
 script.on_event(defines.events.on_surface_deleted, function(e)
   electric_network.on_surface_deleted(e.surface_index)
   logistic_network.on_surface_deleted(e.surface_index)
+  counters.on_surface_deleted(e.surface_index)
   scan.forget("surface_index", e.surface_index)
   surfaces.on_surface_deleted(e.surface_index)
 end)
