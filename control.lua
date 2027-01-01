@@ -1,6 +1,7 @@
 local constants = require("constants")
 
 local cells = require("scripts.cells")
+local counters = require("scripts.counters")
 local dashboard = require("scripts.dashboard")
 local dashboard_migration = require("scripts.dashboard-migration")
 local electric_network = require("scripts.electric-network")
@@ -74,6 +75,7 @@ script.on_configuration_changed(function()
     player_data.migrate_stats_window(player_table)
     quick_settings.add_button(player)
     quick_settings.close(player_table)
+    player_data.migrate_counters(player_table)
     local migrate = not player_table.has_group_settings
     player_data.migrate_group_settings(player, player_table)
     player_data.update_settings(player, player_table)
@@ -87,6 +89,15 @@ script.on_configuration_changed(function()
 end)
 
 -- PLAYER
+
+script.on_event(defines.events.on_singleplayer_init, counters.on_singleplayer_init)
+
+script.on_event(defines.events.on_player_joined_game, function(e)
+  local player_table = storage.players[e.player_index]
+  if player_table then
+    counters.start_session(player_table)
+  end
+end)
 
 script.on_event(defines.events.on_player_created, function(e)
   local player = game.get_player(e.player_index)

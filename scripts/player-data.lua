@@ -9,6 +9,8 @@ function player_data.init(player_index)
     settings = {},
     networks = {},
     has_group_settings = true,
+    values = {},
+    session_start = game.ticks_played,
   }
 end
 
@@ -61,6 +63,11 @@ function player_data.migrate_stats_window(player_table)
   player_table.stats_window = nil
   player_table.visible_sensors = nil
   player_table.networks = player_table.networks or {}
+end
+
+--- Adds what is new in 1.3.0.
+function player_data.migrate_counters(player_table)
+  player_table.session_start = player_table.session_start or game.ticks_played
 end
 
 --- @param player LuaPlayer
