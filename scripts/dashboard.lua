@@ -274,11 +274,12 @@ local function add_vertical_panel(parent, rows, build)
       caption = row.name or "",
       tooltip = row.tooltip,
     })
-    name.style.width = row.name and constants.vertical_name_width or 0
+    name.style.width = constants.vertical_name_width
     local value = rows_table.add({ type = "label", style = "semibold_label", tooltip = row.tooltip })
-    value.style.width = constants.vertical_value_width + (row.name and 0 or constants.vertical_name_width)
+    value.style.width = constants.vertical_value_width
     value.style.horizontal_align = "right"
-    build.labels[#build.labels + 1] = value
+    -- Without a name, the text is in the column for names, because that is the widest one
+    build.labels[#build.labels + 1] = row.name and value or name
   end
   if outer_handle and not build.bottom then
     add_outer_handle("top_margin")
