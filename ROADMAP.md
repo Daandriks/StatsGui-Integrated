@@ -18,6 +18,15 @@ Limited to:
 - Each group has its own layout, horizontal or vertical.
 - Quick settings has a category for each group.
 
+## Version 1.2.1
+
+Limited to:
+
+- Each group has its own default position, with four positions, and its own default layout.
+- Panels that were not moved are placed next to each other without gaps.
+- A selected stat always stays visible, also without a value.
+- Panels below the minimap can be hidden while Factorio shows information about an entity.
+
 To be investigated later, not tied to a version:
 
 - Merging groups
@@ -35,4 +44,4 @@ To be investigated later, not tied to a version:
 | Player | Health, deaths, current planet |
 | Multiplayer | Connected players |
 
-These are ideas only and are not part of version 1.1.0 or 1.2.0. New groups should fit the existing structure, so that they get a panel and a category in Quick settings without changes to either.
+These are ideas only and are not part of version 1.1.0, 1.2.0 or 1.2.1. New groups should fit the existing structure, so that they get a panel and a category in Quick settings without changes to either.

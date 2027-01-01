@@ -98,7 +98,7 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 | `control.lua` | Reageert op gebeurtenissen in het spel; ververst elke seconde |
 | `scripts/dashboard.lua` | Bouwt en ververst het paneel van elke groep |
 | `scripts/panel-layout.lua` | Berekent de afmeting en de plek van de panelen |
-| `scripts/dashboard-migration.lua` | Zet het dashboard van 1.1.0 om naar losse panelen |
+| `scripts/dashboard-migration.lua` | Zet de panelen van 1.2.0 en het dashboard van 1.1.0 om |
 | `scripts/quick-settings.lua` | De knop in de modbalk en het venster Quick settings |
 | `scripts/electric-network.lua` | Bepaalt welk stroomnetwerk een speler ziet |
 | `scripts/stats.lua` | De waarde van elke statistiek |
@@ -120,19 +120,23 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 | Statistiek | `[mod-setting-name]` | `statsgui-show-sensor-<naam>` |
 | Groep | `[statsgui]` | `group-<naam>` |
 | Groep | `[mod-setting-name]` | `statsgui-show-group-<naam>` |
-| Groep | `[string-mod-setting]` | `statsgui-layout-<naam>-default`, `-horizontal` en `-vertical` |
+| Groep | `[string-mod-setting]` | `statsgui-panel-layout-<naam>-horizontal` en `-vertical` |
+| Groep | `[string-mod-setting]` | `statsgui-panel-position-<naam>-top-left`, `-top-right`, `-left-side` en `-right-side` |
 
 Is de naam van een groep langer dan ongeveer 11 tekens, zoals Environment? Geef de groep dan in `groups.lua` een `header_width`, bijvoorbeeld 112. De naam wordt nooit afgekapt, maar zonder deze waarde klopt de berekende breedte niet en kunnen panelen elkaar iets overlappen.
 
-Het paneel, de positie, de layoutinstelling, de categorie in Quick settings en de resetknoppen komen er daarna vanzelf bij.
+Het paneel, de instellingen voor positie en layout, de categorie in Quick settings en de resetknoppen komen er daarna vanzelf bij.
 
 ### Hoe de plaatsing werkt
 
 - Een versleept paneel heeft een `placement`: de afstand tot de dichtstbijzijnde schermranden.
-- Een ander paneel heeft een `slot`: de afstand tot de standaardhoek. Verborgen panelen houden hun slot, zodat ze op dezelfde plek terugkomen.
-- Alleen het paneel dat verandert, zoekt zo nodig een nieuw slot. Andere panelen schuiven nooit mee.
-- Alleen als het scherm of een algemene instelling verandert, krijgen alle niet-versleepte panelen samen een nieuw slot.
+- Een ander paneel heeft een `slot`: de afstand tot het begin van zijn standaardpositie (`regions` in `panel-layout.lua`).
+- Slepen en Reset layout van één paneel verplaatsen nooit een ander paneel.
+- Een wijziging in positie, layout, zichtbaarheid of statistieken laat alle niet-versleepte panelen opnieuw aansluiten. Waarden doen dat nooit: `structure` hangt alleen van instellingen af.
+- Verandert de interface van Factorio (`key` in `get_area`), dan sluiten alle niet-versleepte panelen opnieuw aan.
 - Is er geen plek meer, dan overlappen panelen zo dat hun greep zichtbaar blijft.
+- Factorio geeft de maten van zijn interface niet door. De mod telt op wat zichtbaar is, met de maten `block_...` en `button_...` in `constants.lua`.
+- Bij het aanwijzen van een gebouw verandert alleen `visible` van panelen in de infokolom. Ze komen terug na `hover_delay` ticks.
 
 ### Hoe de netwerkkeuze werkt
 
@@ -149,7 +153,7 @@ De getallen staan onderaan in `constants.lua`.
 - **`name` in `info.json`**: met een andere naam is het voor Factorio een andere mod.
 - **De namen van instellingen** (`statsgui-...`): anders raken spelers hun keuzes kwijt.
 - **De remote interface `StatsGui`** in `control.lua`: andere mods gebruiken die.
-- **De verborgen instelling `statsgui-single-line`**: die neemt de keuze van spelers van de originele mod over.
+- **De verborgen instellingen** `statsgui-single-line`, `statsgui-position`, `statsgui-layout` en `statsgui-layout-<groep>`: die nemen de keuzes uit oudere versies over.
 - **`LICENSE`**: de copyrightregel van raiguard moet blijven staan.
 
 ## Na een update van Factorio
@@ -157,6 +161,7 @@ De getallen staan onderaan in `constants.lua`.
 Bij een kleine update (2.1.x) is meestal niets nodig. Start wel de testomgeving en controleer:
 
 - Sluiten de panelen rechts nog aan op het minimappaneel? Zo niet, pas `side_panel_width` in `constants.lua` aan.
+- Sluit Right side aan op de minimap, ook met pins en in Remote view? Dat regelen de maten `block_...`.
 - Staat het goed in Remote view? Dat regelen `remote_view_top` en `remote_view_border`.
 - Klopt de ruimte voor de FPS/UPS-indicator en de klok? Dat regelen `indicator_margin` en `indicator_line_height`.
 - Blijft een verplaatst paneel binnen beeld, en blijven de waarden staan bij ver- en ontgrendelen? De maten staan onder "dimensions of the panels" in `constants.lua`.

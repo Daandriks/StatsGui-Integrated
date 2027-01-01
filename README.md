@@ -30,16 +30,18 @@ The statistics are divided into groups. Each group has its own panel, which can 
 The button with the bar chart in the mod button bar opens Quick settings. It changes the same settings as Factorio's own mod settings window.
 
 - **Dashboard**: the settings for all panels, and "Reset all layouts".
-- **General, Electricity**: the statistics and the layout of that group, and "Reset layout" for only that group.
+- **General, Electricity**: the default position, the default layout and the statistics of that group, and "Reset layout" for only that group.
 
-Resetting restores the default layout and position. It does not change the selected statistics or "Lock position".
+Resetting puts panels back at their own default position. It does not change any settings.
 
 ## Electric networks
 
 The electricity stats are about the planet or space platform that you are viewing, also in remote view.
 
 - **Automatic** (default): the mod monitors the network with the highest power consumption. It keeps that network during outages and production stops, and only changes it if the network disappears or if another network becomes more than twice as large.
-- **Selected by you**: click "Select network" in Quick settings and then an electric pole. On a space platform, open the electric network from the hub. The mod never replaces a network that you selected. If it no longer exists, the panel shows "Network not found".
+- **Selected by you**: click "Select network" in Quick settings and then an electric pole. On a space platform, open the electric network from the hub. The mod never replaces a network that you selected. If it no longer exists, the stats show a red "–".
+
+Without an electric network, the stats show "–". The tooltips explain why.
 
 Your choice is remembered for each surface. Turn on "Select automatically" in Quick settings to go back. The tooltips of the electricity stats show which network is monitored.
 
@@ -48,12 +50,16 @@ Your choice is remembered for each surface. Turn on "Select automatically" in Qu
 All settings are per player.
 
 - **Show dashboard**
-- **Position**: the place of panels that you have not moved. `Right` (default) is at the top right, next to the minimap. `Left` is at the top left, below the mod button bar.
 - **Lock position**: turn this off to move each panel by its handle. The positions are stored in the save.
-- **Default layout**: `Horizontal` (default) or `Vertical`, for every group that does not have its own layout.
-- **General layout, Electricity layout**: the layout of one group.
+- **Default position**, for each group: the place of a panel that you have not moved.
+  - `Top left`: next to the mod button bar, to the right
+  - `Top right` (default): next to the minimap, to the left
+  - `Left side`: below the mod button bar, downwards
+  - `Right side`: below the minimap, downwards
+- **Default layout**, for each group: `Horizontal` (default) or `Vertical`.
+- **Hide right-side panels on entity hover**: hides the panels below the minimap while the game shows information about an entity there. On by default. If you turn this off, you can prevent overlap by turning off "Entity tooltip on the side" in the interface settings of Factorio.
 - **Show group headers**: shows the name of the group in each panel.
-- **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used at the default position at the top right, off by default.
+- **Adjust for FPS/UPS indicator**: leaves room for Factorio's FPS/UPS indicator above the stats. Only used for panels at the default position `Top right`, off by default.
 - **Adjust for clock**: the same for Factorio's clock, off by default.
 - **Show playtime in days**
 
@@ -73,9 +79,11 @@ Other mods can add custom sensors via the same `StatsGui` remote interface as th
 - Settings that you change in Quick settings are stored in the save, not in the settings of new games.
 - The mod checks for a larger network every five minutes, so a change of the main network can take a while.
 - A panel can cover a window of another mod that was already open.
-- Moving, hiding or changing a panel never moves the others, so this can leave a gap. "Reset all layouts" closes it.
+- Moving a panel never moves the others, so this can leave a gap. "Reset all layouts" or another change in the layout closes it.
+- Panels at the right side can still cover the entity information if you moved them there yourself.
+- The width of buttons with a text of other mods is estimated, so there can be a small gap next to the mod button bar.
 - On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
-- A save that was saved with version 1.2.0 cannot be used with an older version of this mod.
+- A save that was saved with version 1.2.1 cannot be used with an older version of this mod.
 - The new texts of this fork are only available in English.
 
 ## Credits and development
