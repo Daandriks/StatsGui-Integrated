@@ -12,6 +12,7 @@ local stats = require("scripts.stats")
 
 local normal_color = { 1, 1, 1 }
 local alert_color = { 1, 0.35, 0.3 }
+local no_value = "–"
 
 --- @class DashboardRow
 --- @field key string Changes if the row has to be rebuilt
@@ -58,41 +59,41 @@ local function get_stat_rows(player, player_table, group, cache)
 
   local source = player
   local network_tooltip, network_key
+  local has_source, network_lost = true, false
   if group.electric_network then
     local sub_network, selection, automatic = electric_network.get(player, player_table)
     local _
     _, network_tooltip, network_key = electric_network.describe(player, sub_network, selection, automatic)
-    if not sub_network then
-      rows[1] = {
-        key = "no-network",
-        value = { automatic and "statsgui.no-network" or "statsgui.network-lost" },
-        tooltip = network_tooltip,
-        -- A missing selected network is a problem, a surface without electricity is not
-        icon = automatic and "virtual-signal/signal-lightning" or "utility/electricity_icon_unplugged",
-        width = 140,
-      }
-      return rows, network_key
+    if sub_network then
+      source = electric_network.read(sub_network, cache)
+    else
+      -- A missing selected network is a problem, a surface without electricity is not
+      has_source, network_lost = false, not automatic
+      local status = automatic and "statsgui.no-network" or "statsgui.network-lost"
+      network_tooltip = { "", { status }, "\n", network_tooltip }
     end
-    source = electric_network.read(sub_network, cache)
   end
 
   for _, stat in pairs(enabled_stats) do
-    local value, alert = stats[stat.name](source)
-    if value then
-      local tooltip = { stat.label }
-      if network_tooltip then
-        tooltip = { "", tooltip, "\n", { stat.label .. "-tooltip" }, "\n\n", network_tooltip }
-      end
-      rows[#rows + 1] = {
-        key = stat.name .. (alert and "!" or ""),
-        name = { stat.label },
-        value = value,
-        tooltip = tooltip,
-        icon = alert and stat.alert_icon or stat.icon,
-        alert = alert,
-        width = stat.width,
-      }
+    local value, alert
+    if has_source then
+      value, alert = stats[stat.name](source)
     end
+    alert = alert or network_lost
+    local tooltip = { stat.label }
+    if network_tooltip then
+      tooltip = { "", tooltip, "\n", { stat.label .. "-tooltip" }, "\n\n", network_tooltip }
+    end
+    rows[#rows + 1] = {
+      key = stat.name .. (alert and "!" or ""),
+      name = { stat.label },
+      -- A selected stat keeps its place without a value, which is not the same as 0
+      value = value or no_value,
+      tooltip = tooltip,
+      icon = alert and stat.alert_icon or stat.icon,
+      alert = alert,
+      width = stat.width,
+    }
   end
   return rows, network_key
 end

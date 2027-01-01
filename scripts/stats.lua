@@ -1,10 +1,9 @@
 --- The value of every statistic in `groups.lua`, by name. Each function returns the value and whether it is a problem.
 --- - Stats of a group with `electric_network` receive the flow of that network
---- - Other stats receive the player, and are hidden when they return `nil`
+--- - Other stats receive the player
+--- A stat without a value returns `nil`, which is not the same as a value of 0.
 --- @type table<string, fun(source: any): LocalisedString?, boolean?>
 local stats = {}
-
-local no_value = "–"
 
 local power_units = { " W", " kW", " MW", " GW", " TW", " PW" }
 
@@ -58,6 +57,12 @@ function stats.split_caption(caption)
   return caption[2], value
 end
 
+local get_pollution = stats.pollution
+stats.pollution = function(player)
+  -- Space platforms and some planets have no pollution
+  return player.surface.pollutant_type and get_pollution(player) or nil
+end
+
 -- ELECTRICITY
 
 stats["power-consumption"] = function(flow)
@@ -70,7 +75,7 @@ end
 
 stats["power-satisfaction"] = function(flow)
   if flow.maximum_consumption == 0 then
-    return no_value
+    return nil
   end
   local text, percentage = format_ratio(flow.total_transfer / flow.maximum_consumption)
   return text, percentage < 100
@@ -78,14 +83,14 @@ end
 
 stats["power-utilization"] = function(flow)
   if flow.maximum_production == 0 then
-    return no_value
+    return nil
   end
   return (format_ratio(flow.total_transfer / flow.maximum_production))
 end
 
 stats["accumulator-charge"] = function(flow)
   if flow.accumulator_capacity == 0 then
-    return no_value
+    return nil
   end
   return (format_ratio(flow.accumulator_energy / flow.accumulator_capacity))
 end
