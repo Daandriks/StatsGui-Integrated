@@ -20,7 +20,12 @@
 --- @field private boolean? Whether the value can be different for every player, although the scope is larger
 --- @field team boolean? Whether the value is only about the team of the player, although the scope is a planet
 --- @field rate uint? Seconds between two updates, 1 by default
---- @field mark "estimate"|nil What the player has to know about how exact the value is
+--- @field mark "estimate"|"installed"|nil What the player has to know about how exact the value is
+--- @field scan string? The kind of scan in `scripts/scan.lua` that counts the value
+--- @field period string? Name of the fixed period in `scripts/production-flow.lua` over which the value is an average
+--- @field selection string? The list in `scripts/selections.lua`. Every selected product has its own cell
+--- @field needs_amount boolean? Whether only products with an amount have a cell
+--- @field suffix string? Locale key of a word behind the name of the product
 --- @field icon SpritePath
 --- @field alert_icon SpritePath? Replaces the icon while there is something wrong
 --- @field width uint Width of the value in the horizontal layout, fixed so that the panel keeps its size
@@ -132,6 +137,72 @@ local groups = {
         icon = "item/power-switch",
         width = 30,
         name_width = 200,
+      },
+    },
+  },
+  {
+    name = "research",
+    enabled = false,
+    stats = {
+      { name = "current-research", scope = "force", icon = "utility/technology_white", width = 150 },
+      { name = "research-progress", scope = "force", icon = "utility/technology_white", width = 46 },
+      {
+        name = "research-time-left",
+        label = "statsgui.research-finished",
+        value = "research",
+        scope = "force",
+        mark = "estimate",
+        icon = "virtual-signal/signal-hourglass",
+        width = 64,
+      },
+      {
+        name = "science-produced",
+        value = "product-flow",
+        scope = "planet",
+        team = true,
+        rate = 5,
+        selection = "science",
+        icon = "virtual-signal/signal-science-pack",
+        width = 66,
+        name_width = 246,
+      },
+      {
+        name = "science-consumed",
+        value = "product-flow",
+        scope = "planet",
+        team = true,
+        rate = 5,
+        selection = "science",
+        icon = "virtual-signal/signal-science-pack",
+        width = 66,
+        name_width = 252,
+      },
+      { name = "active-labs", scope = "planet", team = true, scan = "labs", icon = "entity/lab", width = 82 },
+      {
+        name = "lab-utilization",
+        scope = "planet",
+        team = true,
+        scan = "labs",
+        icon = "virtual-signal/signal-speed",
+        width = 46,
+      },
+      { name = "research-queue", scope = "force", rate = 5, icon = "virtual-signal/signal-stack-size", width = 30 },
+      {
+        name = "lab-productivity",
+        scope = "force",
+        rate = 30,
+        icon = "item/productivity-module",
+        width = 50,
+        name_width = 212,
+      },
+      { name = "lab-speed", scope = "force", rate = 30, icon = "item/speed-module", width = 56, name_width = 170 },
+      {
+        name = "technologies",
+        scope = "force",
+        rate = 5,
+        icon = "virtual-signal/signal-check",
+        width = 76,
+        name_width = 170,
       },
     },
   },

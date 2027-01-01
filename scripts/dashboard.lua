@@ -26,8 +26,11 @@ local no_value = "–"
 --- @field record MetricsRecord?
 --- @field tooltip LocalisedString? Only for a stat of another mod
 --- @field icon SpritePath?
+--- @field quality string?
 --- @field alert boolean?
 --- @field width uint
+--- @field name_width uint?
+--- @field value_width uint?
 --- @field own_width boolean? Whether the value uses less than `width` if it is shorter
 
 --- @class DashboardPanel Stored per player and per group, also while the group is hidden
@@ -67,18 +70,19 @@ local function get_row(context, cell)
   local stat, record = cell.stat, metrics.read(context, cell)
   return {
     key = cell.key,
-    name = { stat.label },
+    name = cell.caption or { stat.label },
     -- A selected stat keeps its place without a value, which is not the same as 0
     value = record.value or no_value,
     value_key = record.value_key,
     tooltip_key = tooltips.get_key(context, cell, record),
     cell = cell,
     record = record,
-    icon = record.alert and stat.alert_icon or record.icon or stat.icon,
+    icon = record.alert and not cell.name and stat.alert_icon or record.icon or cell.icon,
+    quality = cell.quality,
     alert = record.alert,
-    width = stat.width,
-    name_width = stat.name_width,
-    value_width = stat.value_width,
+    width = cell.width,
+    name_width = cell.name_width,
+    value_width = cell.value_width,
   }
 end
 
@@ -132,7 +136,7 @@ end
 local function get_reserved_rows(group_cells, external_rows)
   local reserved = {}
   for i, cell in ipairs(group_cells) do
-    reserved[i] = cell.stat
+    reserved[i] = cell
   end
   for _ = 1, external_rows do
     reserved[#reserved + 1] = { width = constants.external_width }
@@ -153,8 +157,21 @@ end
 -- LAYOUT
 
 --- @return LuaGuiElement?
-local function add_icon(parent, icon, size)
+local function add_icon(parent, icon, size, quality)
   if icon and helpers.is_valid_sprite_path(icon) then
+    if quality and quality ~= "all" and quality ~= "normal" then
+      -- Only a button shows the quality in the same way as the game
+      local button = parent.add({
+        type = "sprite-button",
+        style = "transparent_slot",
+        sprite = icon,
+        quality = quality,
+        ignored_by_interaction = true,
+      })
+      button.style.size = size
+      button.style.padding = 0
+      return button
+    end
     local sprite = parent.add({ type = "sprite", sprite = icon, resize_to_sprite = false })
     sprite.style.size = size
     sprite.style.stretch_image_to_widget_size = true
@@ -214,7 +231,7 @@ local function add_horizontal_line(parent, rows, build, first)
   for _, row in pairs(rows) do
     local cell = inner.add({ type = "frame", style = "shallow_frame" })
     cell.style.height = constants.cell_height
-    local sprite = add_icon(cell, row.icon, 24)
+    local sprite = add_icon(cell, row.icon, 24, row.quality)
     local label = cell.add({ type = "label", style = "semibold_label" })
     if row.own_width then
       label.style.maximal_width = row.width
@@ -284,7 +301,7 @@ local function add_vertical_panel(parent, rows, build, columns)
         rows_table.style.width = columns.width
       end
     end
-    local sprite = add_icon(rows_table, row.icon, 20)
+    local sprite = add_icon(rows_table, row.icon, 20, row.quality)
     if not sprite then
       rows_table.add({ type = "empty-widget" })
     end

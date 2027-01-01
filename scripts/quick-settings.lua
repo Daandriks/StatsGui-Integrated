@@ -10,6 +10,7 @@ local groups = require("groups")
 local cells = require("scripts.cells")
 local electric_network = require("scripts.electric-network")
 local panel_layout = require("scripts.panel-layout")
+local selection_settings = require("scripts.selection-settings")
 local tooltips = require("scripts.tooltips")
 
 --- @param player LuaPlayer
@@ -176,10 +177,16 @@ local function add_group_details(parent, player, player_table, group)
     tags = { statsgui = "layout", group = group.name },
   })
   add_line(body)
+  local selected = false
   for _, stat in pairs(group.stats) do
     local caption = { "", { stat.label }, " [img=info]" }
     add_setting(body, player, "show-sensor-" .. stat.name, caption, nil, enabled, tooltips.describe(stat))
+    selected = selected or player_table.settings["show_" .. stat.name]
   end
+  if enabled and not selected then
+    body.add({ type = "label", style = "bold_label", caption = { "statsgui.select-statistic" } })
+  end
+  selection_settings.add(body, player_table, group, enabled)
   if group.name == "electricity" then
     add_line(body)
     add_network(body, player, player_table, enabled)

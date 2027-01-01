@@ -114,7 +114,7 @@ function metrics.read(context, cell)
     return record
   end
 
-  local shared_key = cell.value .. "/" .. source.key
+  local shared_key = (cell.empty and cell.key or cell.value) .. "/" .. source.key
   if stat.scope == "player" or stat.private then
     shared_key = context.player.index .. "/" .. shared_key
   end
@@ -126,7 +126,9 @@ function metrics.read(context, cell)
 
   local state = record and record.scope == source.key and record.state or {}
   local value, alert, detail, icon
-  if source.value then
+  if cell.empty then
+    detail = { "statsgui.nothing-selected" }
+  elseif source.value then
     value, alert, detail, icon = stats[stat.value](source.value, context, cell, state)
   end
   record = {

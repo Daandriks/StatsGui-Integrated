@@ -16,4 +16,9 @@ for _, group in pairs(groups) do
   end
 end
 
+-- Stats about a selected product, which belong to more than one group
+for name, calculate in pairs(require("scripts.stats.products")) do
+  stats[name] = calculate
+end
+
 return stats

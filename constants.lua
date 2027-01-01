@@ -52,6 +52,13 @@ constants.vertical_value_width = 110
 constants.vertical_padding = 24
 constants.vertical_header_height = 36
 constants.row_height = 32
+-- A cell with a product: the width around the amounts, and the width of every amount
+constants.flow_padding = 12
+constants.flow_width = 58
+-- Width of the name of a product in the vertical layout
+constants.product_name_width = 190
+-- Width of a cell without a selected product
+constants.empty_width = 30
 -- Rows in the vertical layout that are always below each other, also if the screen is not high enough
 constants.vertical_min_rows = 8
 -- Width of a value of another mod in the horizontal layout
@@ -71,6 +78,8 @@ constants.hover_delay = 20
 constants.quick_settings_list_width = 160
 constants.quick_settings_details_width = 300
 constants.quick_settings_drop_down_width = 104
+constants.quick_settings_wide_drop_down_width = 120
+constants.quick_settings_slot_columns = 6
 constants.quick_settings_height = 430
 -- Size of the window around its contents
 constants.quick_settings_frame_width = 32
@@ -90,6 +99,17 @@ constants.network_check_width = 128
 constants.network_switch_factor = 2
 -- Part of the remembered consumption that is kept at every check: it halves in about half an hour
 constants.network_consumption_decay = 0.9
+
+-- COUNTING, see `scripts/scan.lua`
+
+-- Size of a block of the surface in tiles, a power of 2. Blocks with many entities are split until they have the minimum size
+constants.scan_block_size = 256
+constants.scan_min_block_size = 16
+-- Ticks for which a result is kept after the last player stopped looking at it
+constants.scan_result_lifetime = 2 * 60 * 60
+
+-- Most products in one selection
+constants.selection_limit = 20
 
 constants.interface_version = 1
 

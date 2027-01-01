@@ -10,6 +10,9 @@ local panel_layout = require("scripts.panel-layout")
 local player_data = require("scripts.player-data")
 local preprocessors = require("scripts.preprocessors")
 local quick_settings = require("scripts.quick-settings")
+local scan = require("scripts.scan")
+local selection_settings = require("scripts.selection-settings")
+local selections = require("scripts.selections")
 local surfaces = require("scripts.surfaces")
 
 --- @param player_index uint
@@ -56,7 +59,9 @@ script.on_init(function()
   storage.main_networks = {}
   storage.players = {}
   storage.research_progress_samples = {}
+  counters.init()
   storage.surface_bounds = {}
+  scan.reset()
   for i, player in pairs(game.players) do
     player_data.init(i)
     player_data.migrate_single_line(player)
@@ -65,17 +70,22 @@ script.on_init(function()
   end
 end)
 
+script.on_load(scan.register)
+
 script.on_configuration_changed(function()
   storage.main_networks = storage.main_networks or {}
   storage.research_progress_samples = {}
   storage.research_progress_strings = nil
+  counters.init()
   storage.surface_bounds = storage.surface_bounds or {}
+  scan.reset()
   for i, player in pairs(game.players) do
     local player_table = storage.players[i]
     player_data.migrate_stats_window(player_table)
     quick_settings.add_button(player)
     quick_settings.close(player_table)
     player_data.migrate_counters(player_table)
+    selections.validate(player_table)
     local migrate = not player_table.has_group_settings
     player_data.migrate_group_settings(player, player_table)
     player_data.update_settings(player, player_table)
@@ -120,17 +130,35 @@ script.on_event({
   defines.events.on_player_display_scale_changed,
 }, update_player)
 
+-- RESEARCH
+
+script.on_event({
+  defines.events.on_research_finished,
+  defines.events.on_research_reversed,
+}, function(e)
+  counters.on_research_changed(e.research.force)
+end)
+
+script.on_event({
+  defines.events.on_force_reset,
+  defines.events.on_technology_effects_reset,
+}, function(e)
+  counters.on_research_changed(e.force)
+end)
+
 -- SURFACES AND FORCES
 
 script.on_event(defines.events.on_chunk_generated, surfaces.on_chunk_generated)
 
 script.on_event(defines.events.on_surface_deleted, function(e)
   electric_network.on_surface_deleted(e.surface_index)
+  scan.forget("surface_index", e.surface_index)
   surfaces.on_surface_deleted(e.surface_index)
 end)
 
 script.on_event(defines.events.on_forces_merged, function(e)
   storage.main_networks[e.source_index] = nil
+  scan.forget("force_index", e.source_index)
 end)
 
 -- SETTINGS
@@ -190,12 +218,15 @@ script.on_nth_tick(60, function()
     preprocessor()
   end
   -- update GUIs
-  local cache, checked = {}, {}
+  local cache, checked, demand = {}, {}, {}
   for _, player in pairs(game.connected_players) do
     local player_table = storage.players[player.index]
-    if cells.get_needs(player.index, player_table).electric then
+    local needs, force, surface = cells.get_needs(player.index, player_table), player.force, player.surface
+    for kind in pairs(needs.scans) do
+      scan.add_demand(demand, kind, force, surface)
+    end
+    if needs.electric then
       -- once per surface, and not for players who selected a network themselves
-      local force, surface = player.force, player.surface
       local key = force.index .. "/" .. surface.index
       if not checked[key] and not player_table.networks[surface.index] then
         checked[key] = true
@@ -207,6 +238,7 @@ script.on_nth_tick(60, function()
     update_dashboard(player, player_table, cache)
     quick_settings.update_network(player, player_table)
   end
+  scan.update(demand)
 end)
 
 -- GUI
@@ -258,6 +290,17 @@ local gui_actions = {
   end,
 }
 
+for name, action in pairs(selection_settings.actions) do
+  gui_actions[name] = function(player, player_table, element)
+    local rebuild = action(player_table, element)
+    cells.invalidate(player.index, player_table)
+    update_dashboard(player, player_table)
+    if rebuild then
+      quick_settings.refresh(player, player_table)
+    end
+  end
+end
+
 local function on_gui_action(e, types)
   local element = e.element
   if element.get_mod() ~= script.mod_name or not types[element.type] then
@@ -276,6 +319,14 @@ end)
 
 script.on_event(defines.events.on_gui_checked_state_changed, function(e)
   on_gui_action(e, { checkbox = true })
+end)
+
+script.on_event(defines.events.on_gui_elem_changed, function(e)
+  on_gui_action(e, { ["choose-elem-button"] = true })
+end)
+
+script.on_event(defines.events.on_gui_text_changed, function(e)
+  on_gui_action(e, { textfield = true })
 end)
 
 script.on_event(defines.events.on_gui_switch_state_changed, function(e)

@@ -3,12 +3,14 @@ local player_data = {}
 local groups = require("groups")
 
 local cells = require("scripts.cells")
+local selections = require("scripts.selections")
 
 function player_data.init(player_index)
   storage.players[player_index] = {
     settings = {},
     networks = {},
     has_group_settings = true,
+    selections = selections.new(),
     values = {},
     session_start = game.ticks_played,
   }

@@ -1,16 +1,32 @@
---- The cells of every panel, which follow from the settings of a player. Almost every stat has one cell.
+--- The cells of every panel, which follow from the settings of a player. Almost every stat has one cell, a stat with a
+--- selection has a cell for every selected product.
 local cells = {}
 
 local groups = require("groups")
+
+local selections = require("scripts.selections")
 
 --- @class StatCell
 --- @field key string Unique within the panels of a player
 --- @field value string The name of the calculation, with everything that changes the result
 --- @field stat StatsGroupStat
 --- @field offset uint Spreads stats that are not updated every second
+--- @field icon SpritePath
+--- @field width uint
+--- @field name_width uint?
+--- @field value_width uint?
+--- @field empty boolean? Whether the player still has to select something
+--- @field caption LocalisedString? The name, if that is not the name of the stat
+--- @field elem_type "item"|"fluid"|"recipe"|nil
+--- @field name string? Of the item, fluid or recipe
+--- @field quality string?
+--- @field period uint?
+--- @field amount uint?
+--- @field flows ("produced"|"consumed"|"net")[]?
 
 --- @class CellNeeds What the visible cells of a player need
 --- @field electric boolean
+--- @field scans table<string, boolean>
 
 -- Only follows from what is in `storage`, so this does not have to be stored
 --- @type table<uint, { groups: table<string, StatCell[]>, needs: CellNeeds }>
@@ -29,11 +45,36 @@ do
 end
 
 --- @return StatCell[]
-local function get_group_cells(settings, group)
-  local result = {}
+local function get_group_cells(player_table, group)
+  local result, flow_cells = {}, {}
   for _, stat in ipairs(group.stats) do
-    if settings["show_" .. stat.name] then
-      result[#result + 1] = { key = stat.name, value = stat.value, stat = stat, offset = offsets[stat.name] }
+    if player_table.settings["show_" .. stat.name] then
+      if stat.selection then
+        selections.add_cells(result, player_table, stat, offsets[stat.name], flow_cells)
+      else
+        result[#result + 1] = {
+          key = stat.name,
+          stat = stat,
+          offset = offsets[stat.name],
+          icon = stat.icon,
+          width = stat.width,
+          name_width = stat.name_width,
+        }
+      end
+    end
+  end
+  for _, cell in ipairs(result) do
+    cell.value = cell.stat.value
+    if cell.name then
+      cell.value = table.concat({
+        cell.stat.value,
+        cell.elem_type,
+        cell.name,
+        cell.quality or "",
+        cell.period or "",
+        cell.amount or "",
+        table.concat(cell.flows or {}, "+"),
+      }, "/")
     end
   end
   return result
@@ -43,13 +84,17 @@ local function get_all(player_index, player_table)
   local entry = cache[player_index]
   if not entry then
     local settings = player_table.settings
-    entry = { groups = {}, needs = { electric = false } }
+    local needs = { electric = false, scans = {} }
+    entry = { groups = {}, needs = needs }
     for _, group in ipairs(groups) do
-      local list = get_group_cells(settings, group)
+      local list = get_group_cells(player_table, group)
       entry.groups[group.name] = list
       if settings.show_dashboard and settings.groups[group.name] then
         for _, cell in pairs(list) do
-          entry.needs.electric = entry.needs.electric or cell.stat.scope == "electric"
+          needs.electric = needs.electric or cell.stat.scope == "electric"
+          if cell.stat.scan then
+            needs.scans[cell.stat.scan] = true
+          end
         end
       end
     end
@@ -69,7 +114,7 @@ function cells.get_needs(player_index, player_table)
   return get_all(player_index, player_table).needs
 end
 
---- Has to be called after every change in the settings of a player.
+--- Has to be called after every change in the settings or the selections of a player.
 function cells.invalidate(player_index, player_table)
   cache[player_index] = nil
   -- The latest results, see `metrics.lua`
