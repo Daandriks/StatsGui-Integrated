@@ -20,7 +20,7 @@ function player_data.migrate_single_line(player)
   end
 end
 
---- Removes the panel of 1.0.0, which the dashboard replaces.
+--- Removes the panel of 1.0.0, which the panels replace.
 function player_data.migrate_stats_window(player_table)
   local window = player_table.stats_window
   if window and window.valid then
@@ -49,11 +49,14 @@ function player_data.update_settings(player, player_table)
     -- Whether a visible group needs an electric network
     electric_network = false,
     groups = {},
+    layouts = {},
   }
 
   for _, group in pairs(groups) do
     local shown = mod_settings["statsgui-show-group-" .. group.name].value
     settings.groups[group.name] = shown
+    local layout = mod_settings["statsgui-layout-" .. group.name].value
+    settings.layouts[group.name] = layout == "default" and settings.layout or layout
     if shown and group.electric_network then
       settings.electric_network = true
     end

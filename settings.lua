@@ -67,6 +67,18 @@ add_bool_setting("statsgui-show-group-headers", true, "abb")
 for i, group in ipairs(groups) do
   local order = string.format("b%02d", i)
   add_bool_setting("statsgui-show-group-" .. group.name, group.enabled, order)
+  data:extend({
+    {
+      type = "string-setting",
+      name = "statsgui-layout-" .. group.name,
+      setting_type = "runtime-per-user",
+      -- The value of "statsgui-layout"
+      default_value = "default",
+      allowed_values = { "default", "horizontal", "vertical" },
+      localised_name = { "statsgui.group-layout", { "statsgui.group-" .. group.name } },
+      order = order .. "-00",
+    },
+  })
   for j, stat in ipairs(group.stats) do
     add_bool_setting("statsgui-show-sensor-" .. stat.name, stat.enabled, string.format("%s-%02d", order, j))
   end

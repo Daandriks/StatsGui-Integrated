@@ -1,4 +1,5 @@
 local constants = require("constants")
+local groups = require("groups")
 
 local dashboard = require("scripts.dashboard")
 local electric_network = require("scripts.electric-network")
@@ -19,9 +20,17 @@ local function get_player(player_index)
 end
 
 --- @param player LuaPlayer
+--- @param cache table?
+local function update_dashboard(player, player_table, cache)
+  if dashboard.update(player, player_table, cache) then
+    quick_settings.raise(player_table)
+  end
+end
+
+--- @param player LuaPlayer
 local function refresh(player, player_table)
   player_data.update_settings(player, player_table)
-  dashboard.update(player, player_table)
+  update_dashboard(player, player_table)
   quick_settings.refresh(player, player_table)
 end
 
@@ -29,7 +38,7 @@ end
 local function update_player(e)
   local player, player_table = get_player(e.player_index)
   if player then
-    dashboard.update(player, player_table)
+    update_dashboard(player, player_table)
     quick_settings.update_network(player, player_table)
   end
 end
@@ -62,7 +71,7 @@ script.on_configuration_changed(function()
     player_data.migrate_stats_window(player_table)
     quick_settings.add_button(player)
     quick_settings.close(player_table)
-    -- Rebuild the window, because the groups or the stats of other mods may have changed
+    -- Rebuild the panels, because the groups or the stats of other mods may have changed
     dashboard.destroy(player_table)
     refresh(player, player_table)
   end
@@ -139,7 +148,7 @@ script.on_nth_tick(60, function()
     end
     -- another mod can rebuild the button bar
     quick_settings.add_button(player)
-    dashboard.update(player, player_table, cache)
+    update_dashboard(player, player_table, cache)
     quick_settings.update_network(player, player_table)
   end
 end)
@@ -148,8 +157,8 @@ end)
 
 script.on_event(defines.events.on_gui_location_changed, function(e)
   local player, player_table = get_player(e.player_index)
-  if player and e.element == player_table.window then
-    dashboard.on_moved(player, player_table)
+  if player and dashboard.on_moved(player, player_table, e.element) then
+    quick_settings.raise(player_table)
   end
 end)
 
@@ -162,13 +171,26 @@ local gui_actions = {
   ["setting"] = function(player, _, element)
     player.mod_settings[element.tags.setting] = { value = element.state }
   end,
-  ["layout"] = function(player, _, element)
-    player.mod_settings["statsgui-layout"] = { value = element.switch_state == "left" and "horizontal" or "vertical" }
+  ["category"] = function(player, player_table, element)
+    quick_settings.select(player, player_table, element.tags.category)
   end,
-  ["reset-layout"] = function(player, player_table)
-    dashboard.reset_position(player_table)
+  ["layout"] = function(player, _, element)
+    player.mod_settings["statsgui-layout-" .. element.tags.group] =
+      { value = element.switch_state == "left" and "horizontal" or "vertical" }
+  end,
+  ["reset-layout"] = function(player, player_table, element)
+    local name = element.tags.group
+    player.mod_settings["statsgui-layout-" .. name] = { value = "default" }
+    dashboard.reset_position(player_table, name)
+    refresh(player, player_table)
+  end,
+  ["reset-all-layouts"] = function(player, player_table)
     player.mod_settings["statsgui-position"] = { value = "right" }
     player.mod_settings["statsgui-layout"] = { value = "horizontal" }
+    for _, group in pairs(groups) do
+      player.mod_settings["statsgui-layout-" .. group.name] = { value = "default" }
+    end
+    dashboard.reset_position(player_table)
     refresh(player, player_table)
   end,
   ["automatic-network"] = function(player, player_table, element)
@@ -223,7 +245,7 @@ local function select_network(player, player_table, e)
     return
   end
   player.opened = nil
-  dashboard.update(player, player_table)
+  update_dashboard(player, player_table)
   quick_settings.open(player, player_table)
 end
 
@@ -236,7 +258,7 @@ script.on_event(defines.events.on_gui_opened, function(e)
     select_network(player, player_table, e)
   end
   if e.entity and e.entity.valid and e.entity.type == "locomotive" then
-    dashboard.update(player, player_table)
+    update_dashboard(player, player_table)
   end
 end)
 
@@ -249,7 +271,7 @@ script.on_event(defines.events.on_gui_closed, function(e)
     quick_settings.close(player_table)
   end
   if e.entity and e.entity.valid and e.entity.type == "locomotive" then
-    dashboard.update(player, player_table)
+    update_dashboard(player, player_table)
   end
 end)
 

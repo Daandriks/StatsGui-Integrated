@@ -9,9 +9,6 @@ local groups = require("groups")
 
 local electric_network = require("scripts.electric-network")
 
-local section_width = 210
-local column_count = 3
-
 --- @param player LuaPlayer
 function quick_settings.add_button(player)
   local flow = mod_gui.get_button_flow(player)
@@ -42,48 +39,59 @@ local function add_setting(parent, player, name, caption, style, enabled)
   })
 end
 
-local function add_button(parent, name, enabled)
+local function add_button(parent, name, enabled, group_name)
   local button = parent.add({
     type = "button",
     caption = { "statsgui." .. name },
     tooltip = { "statsgui." .. name .. "-tooltip" },
     enabled = enabled,
-    tags = { statsgui = name },
+    tags = { statsgui = name, group = group_name },
   })
   button.style.horizontally_stretchable = true
   return button
 end
 
---- @return LuaGuiElement header
---- @return LuaGuiElement body
-local function add_section(parent)
-  local frame = parent.add({ type = "frame", style = "inside_shallow_frame", direction = "vertical" })
-  frame.style.width = section_width
-  frame.style.vertically_stretchable = true
-  local header = frame.add({ type = "frame", style = "subheader_frame" })
-  header.style.horizontally_stretchable = true
-  local body = frame.add({ type = "flow", direction = "vertical" })
-  body.style.padding = { 8, 12, 12, 12 }
-  body.style.vertical_spacing = 6
-  return header, body
+--- A scroll pane with the height of its parent, which is the same for every category.
+local function add_pane(parent)
+  local pane = parent.add({
+    type = "scroll-pane",
+    name = "pane",
+    style = "naked_scroll_pane",
+    horizontal_scroll_policy = "never",
+  })
+  pane.style.vertically_stretchable = true
+  pane.style.horizontally_stretchable = true
+  return pane
 end
 
-local function add_dashboard_section(parent, player)
-  local header, body = add_section(parent)
-  header.add({ type = "label", style = "subheader_caption_label", caption = { "statsgui.dashboard" } })
+--- The header and the pane are kept as long as the category stays the same, so that the pane keeps its scroll position.
+local function add_body(details)
+  local body = (details.pane or add_pane(details)).add({ type = "flow", direction = "vertical" })
+  body.style.horizontally_stretchable = true
+  body.style.padding = { 8, 12, 12, 12 }
+  body.style.vertical_spacing = 6
+  return body
+end
+
+local function add_header(details)
+  local header = details.header or details.add({ type = "frame", name = "header", style = "subheader_frame" })
+  header.style.horizontally_stretchable = true
+  return header
+end
+
+local function add_line(parent)
+  local line = parent.add({ type = "line" })
+  line.style.top_margin = 2
+  line.style.bottom_margin = 2
+end
+
+local function add_dashboard_details(parent, player)
+  add_header(parent).add({ type = "label", style = "subheader_caption_label", caption = { "statsgui.dashboard" } })
+  local body = add_body(parent)
   add_setting(body, player, "show-dashboard")
   add_setting(body, player, "lock-position")
-  add_setting(body, player, "show-group-headers").tooltip =
-    { "mod-setting-description.statsgui-show-group-headers" }
-  local layout = body.add({
-    type = "switch",
-    left_label_caption = { "string-mod-setting.statsgui-layout-horizontal" },
-    right_label_caption = { "string-mod-setting.statsgui-layout-vertical" },
-    switch_state = player.mod_settings["statsgui-layout"].value == "horizontal" and "left" or "right",
-    tags = { statsgui = "layout" },
-  })
-  layout.style.top_margin = 4
-  add_button(body, "reset-layout").style.top_margin = 4
+  add_setting(body, player, "show-group-headers")
+  add_button(body, "reset-all-layouts").style.top_margin = 4
 end
 
 --- @param enabled boolean Whether the group is shown
@@ -97,7 +105,7 @@ local function add_network(parent, player, player_table, enabled)
       electric_network.describe(player, sub_network, selection, automatic)
   end
   local label = parent.add({ type = "label", caption = caption, tooltip = tooltip })
-  label.style.maximal_width = section_width - 24
+  label.style.maximal_width = constants.quick_settings_details_width - 24
   label.style.top_margin = 4
   parent.add({
     type = "checkbox",
@@ -111,19 +119,97 @@ local function add_network(parent, player, player_table, enabled)
   add_button(parent, "select-network", enabled)
 end
 
-local function add_contents(player, player_table)
-  local contents = player_table.quick_settings.contents
-  contents.clear()
-  add_dashboard_section(contents, player)
+local function add_group_details(parent, player, player_table, group)
+  local header = add_header(parent)
+  local enabled = add_setting(header, player, "show-group-" .. group.name, nil, "subheader_caption_checkbox").state
+  local body = add_body(parent)
+  local flow = body.add({ type = "flow", style = "player_input_horizontal_flow" })
+  flow.add({ type = "label", caption = { "statsgui.layout" } })
+  flow.add({ type = "empty-widget" }).style.horizontally_stretchable = true
+  flow.add({
+    type = "switch",
+    left_label_caption = { "string-mod-setting.statsgui-layout-horizontal" },
+    right_label_caption = { "string-mod-setting.statsgui-layout-vertical" },
+    switch_state = player_table.settings.layouts[group.name] == "horizontal" and "left" or "right",
+    enabled = enabled,
+    tags = { statsgui = "layout", group = group.name },
+  })
+  add_line(body)
+  for _, stat in pairs(group.stats) do
+    add_setting(body, player, "show-sensor-" .. stat.name, { stat.label }, nil, enabled)
+  end
+  if group.electric_network then
+    add_line(body)
+    add_network(body, player, player_table, enabled)
+  end
+  add_button(body, "reset-layout", nil, group.name).style.top_margin = 4
+end
+
+local function get_group(name)
   for _, group in pairs(groups) do
-    local header, body = add_section(contents)
-    local enabled = add_setting(header, player, "show-group-" .. group.name, nil, "subheader_caption_checkbox").state
-    for _, stat in pairs(group.stats) do
-      add_setting(body, player, "show-sensor-" .. stat.name, { stat.label }, nil, enabled)
+    if group.name == name then
+      return group
     end
-    if group.electric_network then
-      add_network(body, player, player_table, enabled)
+  end
+end
+
+--- Shows which groups are visible, and which category is selected.
+local function update_list(player_table)
+  local settings = player_table.settings
+  for _, button in pairs(player_table.quick_settings.contents.list.pane.categories.children) do
+    local name = button.tags.category
+    button.toggled = name == (player_table.quick_settings_category or "dashboard")
+    if name ~= "dashboard" then
+      local status, tooltip = "utility/status_working", "statsgui.group-visible"
+      if not settings.groups[name] then
+        status, tooltip = "utility/status_inactive", "statsgui.group-hidden"
+      elseif not settings.show_dashboard then
+        status, tooltip = "utility/status_inactive", "statsgui.group-hidden-dashboard"
+      end
+      button.caption = { "", "[img=" .. status .. "]  ", { "statsgui.group-" .. name } }
+      button.tooltip = { tooltip }
     end
+  end
+end
+
+local function add_contents(player, player_table)
+  update_list(player_table)
+  local details = player_table.quick_settings.contents.details
+  local group = get_group(player_table.quick_settings_category)
+  local category = group and group.name or "dashboard"
+  if details.tags.category == category then
+    for _, child in pairs(details.children) do
+      child.clear()
+    end
+  else
+    details.clear()
+    details.tags = { category = category }
+  end
+  if group then
+    add_group_details(details, player, player_table, group)
+  else
+    add_dashboard_details(details, player)
+  end
+end
+
+local function add_list(parent, height)
+  local frame = parent.add({ type = "frame", name = "list", style = "inside_deep_frame" })
+  frame.style.width = constants.quick_settings_list_width
+  frame.style.height = height
+  local list = add_pane(frame).add({ type = "flow", name = "categories", direction = "vertical" })
+  list.style.vertical_spacing = 0
+  local function add(name, caption)
+    local button = list.add({
+      type = "button",
+      style = "list_box_item",
+      caption = caption,
+      tags = { statsgui = "category", category = name },
+    })
+    button.style.horizontally_stretchable = true
+  end
+  add("dashboard", { "statsgui.dashboard" })
+  for _, group in pairs(groups) do
+    add(group.name)
   end
 end
 
@@ -167,19 +253,48 @@ function quick_settings.open(player, player_table)
     tags = { statsgui = "toggle" },
   })
 
-  local contents = window.add({ type = "table", name = "contents", column_count = column_count })
-  contents.style.horizontal_spacing = 8
-  contents.style.vertical_spacing = 8
-  add_contents(player, player_table)
-
-  -- Below the mod button bar
+  -- Below the mod button bar, and smaller on a small screen
   local x, y = 0, constants.button_bar_height
   if player.controller_type == defines.controllers.remote then
     x, y = constants.remote_view_left, y + constants.remote_view_top
   end
   local scale = player.display_scale
+  local screen_width = player.display_resolution.width / scale
+  local screen_height = player.display_resolution.height / scale
+  local width = constants.quick_settings_list_width
+    + constants.quick_settings_details_width
+    + constants.quick_settings_frame_width
+  x = math.max(0, math.min(x, screen_width - width))
+  local height = math.min(constants.quick_settings_height, screen_height - y - constants.quick_settings_frame_height)
+
+  local contents = window.add({ type = "flow", name = "contents" })
+  contents.style.horizontal_spacing = 8
+  add_list(contents, height)
+  local details = contents.add({
+    type = "frame",
+    name = "details",
+    style = "inside_shallow_frame",
+    direction = "vertical",
+  })
+  details.style.width = constants.quick_settings_details_width
+  details.style.height = height
+  add_contents(player, player_table)
+
   window.location = { x = math.floor(x * scale), y = math.floor(y * scale) }
   player.opened = window
+end
+
+--- Keeps the window in front of the panels.
+function quick_settings.raise(player_table)
+  if is_open(player_table) then
+    player_table.quick_settings.bring_to_front()
+  end
+end
+
+--- @param category string "dashboard" or the name of a group
+function quick_settings.select(player, player_table, category)
+  player_table.quick_settings_category = category
+  add_contents(player, player_table)
 end
 
 function quick_settings.toggle(player, player_table)
@@ -200,6 +315,10 @@ end
 --- Shows the current network after it changed, for example because the player went to another surface.
 function quick_settings.update_network(player, player_table)
   if not is_open(player_table) or not player_table.settings.electric_network then
+    return
+  end
+  local group = get_group(player_table.quick_settings_category)
+  if not group or not group.electric_network then
     return
   end
   local _, _, key = electric_network.describe(player, electric_network.get(player, player_table))

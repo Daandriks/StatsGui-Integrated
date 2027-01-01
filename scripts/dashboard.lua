@@ -1,14 +1,13 @@
---- The window with the visible groups. It is only rebuilt if its structure changes, otherwise only changed values are
---- updated.
+--- The panels with the stats, one window for each visible group. A panel is only rebuilt if its own structure changes,
+--- otherwise only changed values are updated.
 local dashboard = {}
-
-local mod_gui = require("__core__.lualib.mod-gui")
 
 local constants = require("constants")
 local groups = require("groups")
 
 local electric_network = require("scripts.electric-network")
 local external_sensors = require("scripts.external-sensors")
+local panel_layout = require("scripts.panel-layout")
 local stats = require("scripts.stats")
 
 local normal_color = { 1, 1, 1 }
@@ -24,10 +23,20 @@ local alert_color = { 1, 0.35, 0.3 }
 --- @field width uint
 --- @field own_width boolean? Whether the value uses less than `width` if it is shorter
 
---- @class DashboardPanel
---- @field name string
---- @field continued boolean? Whether this is a next line of the same group
---- @field rows DashboardRow[]
+--- @class DashboardPanel Stored per player and per group, also while the group is hidden
+--- @field placement PanelPlacement? Only if the player moved the panel
+--- @field slots table<string, PanelSlot> The place of a panel that was not moved
+--- @field rank uint? Order in which the slots are assigned
+--- @field layout "horizontal"|"vertical"?
+--- @field size PanelSize? Size with every selected stat
+--- @field window LuaGuiElement?
+--- @field key string? Changes if the window has to be rebuilt
+--- @field labels LuaGuiElement[]?
+--- @field shown_values string[]?
+--- @field frame table? Size and alignment of the window
+--- @field location GuiLocation? Last location that was set by the mod
+--- @field shown_size PanelSize? Size of the window without a handle outside of the panel
+--- @field moved_tick uint?
 
 -- CONTENTS
 
@@ -105,27 +114,34 @@ local function add_external_rows(player, rows)
   end
 end
 
---- @return DashboardPanel[] panels
---- @return string network_key
-local function get_panels(player, player_table, cache)
-  local settings = player_table.settings
-  local panels, network_key = {}, ""
-  if not settings.show_dashboard or player.controller_type == defines.controllers.cutscene then
-    return panels, network_key
+--- @return DashboardRow[] rows
+--- @return string? network_key
+function dashboard.get_rows(player, player_table, group, cache)
+  if not player_table.settings.groups[group.name] then
+    return {}
   end
-  for _, group in pairs(groups) do
-    if settings.groups[group.name] then
-      local rows, key = get_stat_rows(player, player_table, group, cache)
-      network_key = key or network_key
-      if group.external then
-        add_external_rows(player, rows)
-      end
-      if #rows > 0 then
-        panels[#panels + 1] = { name = group.name, rows = rows }
-      end
+  local rows, network_key = get_stat_rows(player, player_table, group, cache)
+  if group.external then
+    add_external_rows(player, rows)
+  end
+  return rows, network_key
+end
+
+--- The rows that decide how much space a panel needs. This includes stats without a value, so that a panel does not
+--- get another place because of its values.
+function dashboard.get_reserved_rows(settings, group, rows)
+  local reserved = {}
+  for _, stat in pairs(group.stats) do
+    if settings["show_" .. stat.name] then
+      reserved[#reserved + 1] = stat
     end
   end
-  return panels, network_key
+  for _, row in pairs(rows) do
+    if row.own_width then
+      reserved[#reserved + 1] = row
+    end
+  end
+  return reserved
 end
 
 -- LAYOUT
@@ -148,58 +164,48 @@ local function add_handle(parent, window)
   return handle
 end
 
---- @param panel DashboardPanel
---- @return uint width
-local function get_horizontal_width(panel, headers)
-  local width = 18
-  if headers and not panel.continued then
-    width = width + constants.header_width + 8
-  end
-  for _, row in pairs(panel.rows) do
-    width = width + row.width + (row.icon and 46 or 18)
-  end
-  return width
-end
+--- @class PanelBuild
+--- @field window LuaGuiElement
+--- @field name string
+--- @field header_width uint? Only if the headers are shown
+--- @field unlocked boolean
+--- @field right boolean
+--- @field bottom boolean
+--- @field labels LuaGuiElement[]
 
---- Splits groups that are too wide into multiple lines.
---- @param panels DashboardPanel[]
---- @return DashboardPanel[]
-local function split_panels(panels, headers, available_width)
-  local lines = {}
-  for _, panel in pairs(panels) do
-    local line = { name = panel.name, rows = {} }
-    lines[#lines + 1] = line
-    for _, row in pairs(panel.rows) do
-      line.rows[#line.rows + 1] = row
-      if #line.rows > 1 and get_horizontal_width(line, headers) > available_width then
-        line.rows[#line.rows] = nil
-        line = { name = panel.name, rows = { row }, continued = true }
-        lines[#lines + 1] = line
-      end
-    end
-  end
-  return lines
-end
-
---- @param panel DashboardPanel
---- @param window LuaGuiElement? Adds a handle to move this window
-local function add_horizontal_panel(parent, panel, window, headers, labels)
+--- @param build PanelBuild
+local function add_horizontal_line(parent, rows, build, first)
   local outer = parent.add({ type = "frame", style = "slot_window_frame" })
-  if window then
-    local handle = add_handle(outer, window)
+  local function add_outer_handle()
+    local handle = add_handle(outer, build.window)
     handle.style.width = constants.handle_size
     handle.style.height = constants.cell_height
   end
+  -- Without a header, the handle is at the side where the panel can grow without moving the values
+  local outer_handle = first and build.unlocked and not build.header_width
+  if outer_handle and build.right then
+    add_outer_handle()
+  end
+
   -- Same styles as the mod-gui button bar
   local inner = outer.add({ type = "frame", style = "mod_gui_inside_deep_frame" })
-  if headers and not panel.continued then
+  if first and build.header_width then
     local cell = inner.add({ type = "frame", style = "shallow_frame" })
     cell.style.height = constants.cell_height
-    local label = cell.add({ type = "label", style = "caption_label", caption = { "statsgui.group-" .. panel.name } })
-    label.style.width = constants.header_width - 8
+    local label_width = build.header_width - 8
+    if build.unlocked then
+      -- Inside the header, so that the panel keeps its size
+      local handle = add_handle(cell, build.window)
+      handle.style.width = constants.handle_size
+      handle.style.height = 24
+      label_width = label_width - constants.handle_size - 4
+    end
+    local label = cell.add({ type = "label", style = "caption_label", caption = { "statsgui.group-" .. build.name } })
+    -- A name that is longer than expected makes the panel wider instead of being cut off
+    label.style.minimal_width = label_width
     label.style.horizontal_align = "center"
   end
-  for _, row in pairs(panel.rows) do
+  for _, row in pairs(rows) do
     local cell = inner.add({ type = "frame", style = "shallow_frame", tooltip = row.tooltip })
     cell.style.height = constants.cell_height
     add_icon(cell, row.icon, 24)
@@ -209,41 +215,56 @@ local function add_horizontal_panel(parent, panel, window, headers, labels)
     else
       label.style.width = row.width
     end
-    labels[#labels + 1] = label
+    build.labels[#build.labels + 1] = label
+  end
+  if outer_handle and not build.right then
+    add_outer_handle()
   end
 end
 
---- @param panel DashboardPanel
---- @param window LuaGuiElement? Adds a handle to move this window
---- @return uint height
-local function add_vertical_panel(parent, panel, window, headers, labels)
-  local height = 24 + 32 * #panel.rows
+--- @param build PanelBuild
+local function add_vertical_panel(parent, rows, build)
   local outer = parent.add({ type = "frame", style = "non_draggable_frame", direction = "vertical" })
-  if window then
-    local handle = add_handle(outer, window)
+  local function add_outer_handle(margin)
+    local handle = add_handle(outer, build.window)
     handle.style.width = constants.vertical_width
     handle.style.height = constants.handle_size
-    handle.style.bottom_margin = 4
-    height = height + constants.handle_size + 8
+    handle.style[margin] = 4
   end
+  local outer_handle = build.unlocked and not build.header_width
+  if outer_handle and build.bottom then
+    add_outer_handle("bottom_margin")
+  end
+
   local inner = outer.add({ type = "frame", style = "inside_shallow_frame", direction = "vertical" })
   inner.style.width = constants.vertical_width
   inner.style.horizontally_stretchable = false
-  if headers then
+  if build.header_width then
     local header = inner.add({ type = "frame", style = "subheader_frame" })
     header.style.width = constants.vertical_width
     header.style.horizontally_stretchable = false
     header.add({
       type = "label",
       style = "subheader_caption_label",
-      caption = { "statsgui.group-" .. panel.name },
+      caption = { "statsgui.group-" .. build.name },
     })
-    height = height + 36
+    if build.unlocked then
+      -- Same as the title bar of a normal window
+      local handle = header.add({
+        type = "empty-widget",
+        style = "draggable_space_header",
+        tooltip = { "statsgui.move" },
+      })
+      handle.style.horizontally_stretchable = true
+      handle.style.height = 24
+      handle.style.right_margin = 4
+      handle.drag_target = build.window
+    end
   end
 
   local rows_table = inner.add({ type = "table", style = "bordered_table", column_count = 3 })
   rows_table.style.column_alignments[3] = "right"
-  for _, row in pairs(panel.rows) do
+  for _, row in pairs(rows) do
     if not add_icon(rows_table, row.icon, 20) then
       rows_table.add({ type = "empty-widget" })
     end
@@ -257,258 +278,342 @@ local function add_vertical_panel(parent, panel, window, headers, labels)
     local value = rows_table.add({ type = "label", style = "semibold_label", tooltip = row.tooltip })
     value.style.width = constants.vertical_value_width + (row.name and 0 or constants.vertical_name_width)
     value.style.horizontal_align = "right"
-    labels[#labels + 1] = value
+    build.labels[#build.labels + 1] = value
   end
-  return height
+  if outer_handle and not build.bottom then
+    add_outer_handle("top_margin")
+  end
 end
 
---- @param panels DashboardPanel[]
---- @param available_width double
---- @param align "left"|"right" Of groups below each other
---- @return LuaGuiElement[] labels
---- @return uint width Unscaled
---- @return uint height Unscaled
-local function add_panels(window, panels, settings, available_width, align)
-  local labels = {}
-  local headers = settings.show_group_headers and #panels > 1
-  local handle_window = not settings.lock_position and window or nil
+-- PANELS
 
-  if settings.layout == "vertical" then
-    local flow = window.add({ type = "flow", direction = "vertical" })
-    flow.style.vertical_spacing = 0
-    local height = 0
-    for i, panel in pairs(panels) do
-      height = height + add_vertical_panel(flow, panel, i == 1 and handle_window or nil, headers, labels)
+--- @return table<string, DashboardPanel>
+local function get_panels(player_table)
+  local panels = player_table.panels
+  if not panels then
+    panels = {}
+    player_table.panels = panels
+  end
+  for _, group in pairs(groups) do
+    panels[group.name] = panels[group.name] or { slots = {} }
+  end
+  return panels
+end
+
+--- @param panel DashboardPanel
+local function destroy_window(panel)
+  if panel.window and panel.window.valid then
+    panel.window.destroy()
+  end
+  panel.window = nil
+  panel.key = nil
+  panel.labels = nil
+  panel.shown_values = nil
+  panel.frame = nil
+  panel.location = nil
+end
+
+--- Closes all panels. Their places are kept.
+function dashboard.destroy(player_table)
+  for _, panel in pairs(player_table.panels or {}) do
+    destroy_window(panel)
+  end
+end
+
+--- There is no event for the end of a drag, so a panel counts as moving until it has not been moved for a while.
+local function is_moving(panel)
+  return panel.moved_tick and game.tick - panel.moved_tick <= 30
+end
+
+--- Gives every panel that was not moved by the player a new slot after the screen or a setting for all panels changed,
+--- in the current order.
+--- @param panels table<string, DashboardPanel>
+local function check_environment(player, player_table, panels, area)
+  local key = panel_layout.get_environment_key(player, player_table.settings, area)
+  player_table.environment = player_table.environment or {}
+  if player_table.environment[area.context] == key then
+    return
+  end
+  player_table.environment[area.context] = key
+
+  local order = {}
+  for i, group in pairs(groups) do
+    local panel = panels[group.name]
+    local slot = panel.slots[area.context] or panel.slots.normal or panel.slots.remote
+    order[i] = { panel = panel, index = i, x = slot and slot.x or 0, y = slot and slot.y or math.huge }
+  end
+  table.sort(order, function(a, b)
+    if a.y ~= b.y then
+      return a.y < b.y
+    elseif a.x ~= b.x then
+      return a.x < b.x
     end
-    return labels, constants.vertical_width + 24, height
-  end
-
-  local handle_width = handle_window and constants.handle_size + 8 or 0
-  local lines = split_panels(panels, headers, available_width - handle_width)
-  local total_width, largest_width = 0, 0
-  for i, line in pairs(lines) do
-    local width = get_horizontal_width(line, headers) + (i == 1 and handle_width or 0)
-    total_width = total_width + width
-    largest_width = math.max(largest_width, width)
-  end
-  -- Put the groups below each other if they do not fit next to each other
-  local stacked = total_width > available_width
-  local flow = window.add({ type = "flow", direction = stacked and "vertical" or "horizontal" })
-  if stacked then
-    flow.style.vertical_spacing = 0
-    flow.style.horizontal_align = align
-  else
-    flow.style.horizontal_spacing = 0
-  end
-  for i, line in pairs(lines) do
-    add_horizontal_panel(flow, line, i == 1 and handle_window or nil, headers, labels)
-  end
-  local panel_height = constants.cell_height + 17
-  return labels, stacked and largest_width or total_width, stacked and panel_height * #lines or panel_height
-end
-
--- POSITION
-
---- @param player LuaPlayer
---- @return double width Unscaled
---- @return double height Unscaled
---- @return double scale
-local function get_screen_size(player)
-  local scale = player.display_scale
-  local resolution = player.display_resolution
-  return resolution.width / scale, resolution.height / scale, scale
-end
-
---- Whether the dashboard is at its default position, at the top right.
-local function is_at_top_right(player_table)
-  return not player_table.placement and player_table.settings.position == "right"
-end
-
---- Whether the window is a flow that spans the screen up to the side panel. The empty part of a flow does not block the
---- mouse, and the position does not depend on the calculated width. A flow cannot be dragged.
-local function is_docked(player_table)
-  return is_at_top_right(player_table) and player_table.settings.lock_position
-end
-
---- @return { x: double, y: double, right: boolean?, bottom: boolean? } placement Unscaled distance to the screen edges
-local function get_default_placement(player, settings)
-  if settings.position == "left" then
-    return { x = 0, y = constants.default_left_top }
-  end
-  if player.controller_type == defines.controllers.remote then
-    return {
-      right = true,
-      x = constants.side_panel_width + constants.remote_view_border,
-      y = constants.remote_view_top,
-    }
-  end
-  local lines = (settings.adjust_for_ups and 1 or 0) + (settings.adjust_for_clock and 1 or 0)
-  local top = lines > 0 and constants.indicator_margin + lines * constants.indicator_line_height or 0
-  return { right = true, x = constants.side_panel_width, y = top }
-end
-
---- The width up to the side panel, and next to the mod button bar at the top right. The player decides what a moved
---- dashboard can cover.
-local function get_available_width(player, player_table)
-  local width = get_screen_size(player)
-  if player_table.placement then
-    return width
-  end
-  if player_table.settings.position == "left" then
-    return width - constants.side_panel_width
-  end
-  local left = player.controller_type == defines.controllers.remote and constants.remote_view_left or 0
-  local buttons = #mod_gui.get_button_flow(player).children
-  local right = get_default_placement(player, player_table.settings).x
-  return width - left - 16 - constants.button_width * buttons - right
-end
-
-local function clamp(value, max)
-  return math.max(0, math.min(value, max))
-end
-
-local function update_location(player, player_table)
-  local window = player_table.window
-  local width, height, scale = get_screen_size(player)
-  local placement = player_table.placement or get_default_placement(player, player_table.settings)
-
-  if is_docked(player_table) then
-    window.style.width = math.max(0, math.floor(width) - placement.x)
-    window.location = { x = 0, y = math.floor(placement.y * scale) }
-    return
-  end
-
-  -- There is no event for the end of a drag, so wait until the window has not been moved for a while
-  if player_table.moved_tick and game.tick - player_table.moved_tick <= 30 then
-    return
-  end
-  player_table.moved_tick = nil
-
-  -- Never outside of the screen
-  local max_x, max_y = width - player_table.width, height - player_table.height
-  local x = clamp(placement.right and max_x - placement.x or placement.x, max_x)
-  local y = clamp(placement.bottom and max_y - placement.y or placement.y, max_y)
-  local location = { x = math.floor(x * scale), y = math.floor(y * scale) }
-  local current = window.location
-  if not current or current.x ~= location.x or current.y ~= location.y then
-    player_table.location = location
-    window.location = location
+    return a.index < b.index
+  end)
+  for i, entry in pairs(order) do
+    entry.panel.rank = i
+    entry.panel.slots[area.context] = nil
   end
 end
 
---- Remembers the position after the player moved the window, as the distance to the nearest edges of the screen.
---- @param player LuaPlayer
-function dashboard.on_moved(player, player_table)
-  if is_docked(player_table) then
-    return
+--- @param size PanelSize
+--- @return table frame
+local function get_frame(settings, size, vertical, right, bottom)
+  local outer_handle = not settings.lock_position and not settings.show_group_headers
+  local step = constants.window_step
+  local function round_up(value)
+    return math.ceil(value / step) * step
   end
-  local location = player_table.window.location
-  local own_location = player_table.location
-  if own_location and own_location.x == location.x and own_location.y == location.y then
-    return
-  end
-  local width, height, scale = get_screen_size(player)
-  local max_x, max_y = width - player_table.width, height - player_table.height
-  local x, y = clamp(location.x / scale, max_x), clamp(location.y / scale, max_y)
-  local right, bottom = max_x - x < x, max_y - y < y
-  player_table.placement = {
-    x = right and max_x - x or x,
-    y = bottom and max_y - y or y,
+  return {
+    -- The contents are aligned to the edge that stays at its place. This way, the place of the values does not depend on
+    -- the handle, the rounding of a GUI scale or the real width of the stats of other mods.
+    width = right and round_up(size.width + (outer_handle and not vertical and constants.handle_space or 0)) or nil,
+    height = bottom and round_up(size.height + (outer_handle and vertical and constants.handle_space or 0)) or nil,
     right = right,
     bottom = bottom,
   }
-  player_table.moved_tick = game.tick
 end
 
-function dashboard.reset_position(player_table)
-  player_table.placement = nil
-  player_table.moved_tick = nil
-end
-
--- WINDOW
-
-function dashboard.destroy(player_table)
-  if player_table.window and player_table.window.valid then
-    player_table.window.destroy()
+local function add_window(player, group, settings, frame)
+  local window = player.gui.screen.add({
+    -- Only frames can be dragged. A flow does not block the mouse where it is empty.
+    type = settings.lock_position and "flow" or "frame",
+    style = settings.lock_position and "horizontal_flow" or "invisible_frame",
+    tags = { statsgui_panel = group.name },
+  })
+  if frame.width then
+    window.style.minimal_width = frame.width
+    window.style.horizontal_align = "right"
   end
-  player_table.window = nil
-  player_table.window_key = nil
-  player_table.labels = nil
-  player_table.shown_values = nil
+  if frame.height then
+    window.style.minimal_height = frame.height
+    window.style.vertical_align = "bottom"
+  end
+  return window
 end
 
---- @param panels DashboardPanel[]
---- @return string key Changes if the window has to be rebuilt
-local function get_window_key(player_table, panels, network_key, available_width)
-  local settings = player_table.settings
+local function round(value)
+  return math.floor(value + 0.5)
+end
+
+--- @param panel DashboardPanel
+local function update_location(player, panel, size, x, y)
+  local _, _, scale = panel_layout.get_screen_size(player)
+  local frame = panel.frame
+  local location = {
+    x = frame.width and round((x + size.width) * scale) - round(frame.width * scale) or round(x * scale),
+    y = frame.height and round((y + size.height) * scale) - round(frame.height * scale) or round(y * scale),
+  }
+  local current = panel.window.location
+  if not current or current.x ~= location.x or current.y ~= location.y then
+    panel.location = location
+    panel.window.location = location
+  end
+end
+
+--- @param entry { group: StatsGroup, panel: DashboardPanel, rows: DashboardRow[], network_key: string?, available_width: double }
+--- @return boolean rebuilt
+local function update_panel(player, settings, entry, area)
+  local group, panel, rows = entry.group, entry.panel, entry.rows
+  local header_width = panel_layout.get_header_width(settings, group)
+  local vertical = panel.layout == "vertical"
+  local size = panel_layout.get_size(rows, vertical, header_width, entry.available_width)
+  local x, y, right, bottom = panel_layout.get_position(player, panel, area, size)
+  local valid = panel.window and panel.window.valid
+  local moving = valid and is_moving(panel)
+  if moving then
+    -- Keep the window while it is dragged to the other side of the screen
+    right, bottom = panel.frame.right, panel.frame.bottom
+  end
+
   local key = {
-    settings.layout,
+    panel.layout,
     tostring(settings.lock_position),
     tostring(settings.show_group_headers),
-    tostring(is_docked(player_table)),
-    math.floor(available_width),
-    network_key,
+    tostring(right),
+    tostring(bottom),
+    math.floor(entry.available_width),
+    entry.network_key or "",
   }
-  for _, panel in pairs(panels) do
-    key[#key + 1] = panel.name
-    for _, row in pairs(panel.rows) do
-      key[#key + 1] = row.key
-    end
+  for _, row in pairs(rows) do
+    key[#key + 1] = row.key
   end
-  return table.concat(key, ",")
-end
-
-local function add_window(player, player_table)
-  if is_docked(player_table) then
-    local window = player.gui.screen.add({ type = "flow", direction = "horizontal" })
-    window.style.horizontal_align = "right"
-    return window
-  end
-  -- Only frames can be dragged
-  return player.gui.screen.add({ type = "frame", style = "invisible_frame" })
-end
-
---- @param player LuaPlayer
---- @param cache table? Results that are shared between the players during one update
-function dashboard.update(player, player_table, cache)
-  local panels, network_key = get_panels(player, player_table, cache or {})
-  if #panels == 0 then
-    dashboard.destroy(player_table)
-    return
-  end
-
-  local available_width = get_available_width(player, player_table)
-  local key = get_window_key(player_table, panels, network_key, available_width)
-  if player_table.window_key ~= key or not player_table.window.valid then
-    dashboard.destroy(player_table)
-    local window = add_window(player, player_table)
-    player_table.window = window
-    player_table.window_key = key
-    player_table.shown_values = {}
-    local placement = player_table.placement or get_default_placement(player, player_table.settings)
-    local align = placement.right and "right" or "left"
-    player_table.labels, player_table.width, player_table.height =
-      add_panels(window, panels, player_table.settings, available_width, align)
-  end
-
-  local i = 0
-  for _, panel in pairs(panels) do
-    for _, row in pairs(panel.rows) do
-      i = i + 1
-      local shown = serpent.line(row.value)
-      if player_table.shown_values[i] ~= shown then
-        player_table.shown_values[i] = shown
-        local label = player_table.labels[i]
-        label.caption = row.value
-        label.style.font_color = row.alert and alert_color or normal_color
+  key = table.concat(key, ",")
+  local rebuilt = not valid or panel.key ~= key
+  if rebuilt then
+    destroy_window(panel)
+    panel.frame = get_frame(settings, size, vertical, right, bottom)
+    panel.window = add_window(player, group, settings, panel.frame)
+    panel.key = key
+    panel.labels = {}
+    panel.shown_values = {}
+    --- @type PanelBuild
+    local build = {
+      window = panel.window,
+      name = group.name,
+      header_width = header_width,
+      unlocked = not settings.lock_position,
+      right = right,
+      bottom = bottom,
+      labels = panel.labels,
+    }
+    if vertical then
+      add_vertical_panel(panel.window, rows, build)
+    else
+      local flow = panel.window.add({ type = "flow", direction = "vertical" })
+      flow.style.vertical_spacing = 0
+      flow.style.horizontal_align = right and "right" or "left"
+      for i, line in pairs(panel_layout.split_rows(rows, header_width, entry.available_width)) do
+        add_horizontal_line(flow, line, build, i == 1)
       end
     end
   end
 
-  update_location(player, player_table)
+  for i, row in pairs(rows) do
+    local shown = serpent.line(row.value)
+    if panel.shown_values[i] ~= shown then
+      panel.shown_values[i] = shown
+      local label = panel.labels[i]
+      label.caption = row.value
+      label.style.font_color = row.alert and alert_color or normal_color
+    end
+  end
+
+  panel.shown_size = size
+  if rebuilt or not moving then
+    panel.moved_tick = nil
+    update_location(player, panel, size, x, y)
+  end
   -- Do not overlap the control hints of the train GUI
   local opened = player.opened_gui_type == defines.gui_type.entity and player.opened
-  player_table.window.visible = not (opened and opened.type == "locomotive" and is_at_top_right(player_table))
+  panel.window.visible = not (opened and opened.type == "locomotive" and area.right and not panel.placement)
+  return rebuilt
+end
+
+--- Panels that are in front of each other because there is not enough space: the last one is in front, so that the handles
+--- of the others stay visible.
+local function raise_cascade(entries, area)
+  local cascade = {}
+  for _, entry in pairs(entries) do
+    local slot = not entry.panel.placement and entry.panel.slots[area.context]
+    if slot and slot.cascade then
+      cascade[#cascade + 1] = { window = entry.panel.window, order = slot.cascade }
+    end
+  end
+  table.sort(cascade, function(a, b)
+    return a.order < b.order
+  end)
+  for _, entry in pairs(cascade) do
+    entry.window.bring_to_front()
+  end
+end
+
+--- @param player LuaPlayer
+--- @param cache table? Results that are shared between the players during one update
+--- @return boolean changed Whether a panel is now in front of the other windows
+function dashboard.update(player, player_table, cache)
+  cache = cache or {}
+  local settings = player_table.settings
+  if not settings.show_dashboard or player.controller_type == defines.controllers.cutscene then
+    dashboard.destroy(player_table)
+    return false
+  end
+
+  local panels = get_panels(player_table)
+  local area = panel_layout.get_area(player, settings)
+  check_environment(player, player_table, panels, area)
+
+  local entries = {}
+  for i, group in pairs(groups) do
+    local panel = panels[group.name]
+    local rows, network_key = dashboard.get_rows(player, player_table, group, cache)
+    if #rows == 0 then
+      destroy_window(panel)
+    else
+      local layout = settings.layouts[group.name]
+      if panel.layout ~= layout then
+        -- Another layout needs another kind of place
+        panel.layout = layout
+        panel.slots = {}
+      end
+      entries[#entries + 1] = {
+        group = group,
+        panel = panel,
+        rows = rows,
+        network_key = network_key,
+        order = panel.rank or i,
+        -- The player decides what a moved panel can cover
+        available_width = panel.placement and panel_layout.get_screen_size(player) or area.width,
+      }
+    end
+  end
+  table.sort(entries, function(a, b)
+    return a.order < b.order
+  end)
+
+  local changed = false
+  for _, entry in pairs(entries) do
+    local group, panel = entry.group, entry.panel
+    local header_width = panel_layout.get_header_width(settings, group)
+    local vertical = panel.layout == "vertical"
+    local reserved = dashboard.get_reserved_rows(settings, group, entry.rows)
+    panel.size = panel_layout.get_size(reserved, vertical, header_width, entry.available_width)
+    if not panel.placement then
+      changed = panel_layout.assign_slot(player, panels, group.name, area, panel.size, vertical) or changed
+    end
+  end
+
+  for _, entry in pairs(entries) do
+    changed = update_panel(player, settings, entry, area) or changed
+  end
+  if changed then
+    raise_cascade(entries, area)
+  end
+  return changed
+end
+
+-- POSITION
+
+--- Remembers the position after the player moved a panel.
+--- @param player LuaPlayer
+--- @param element LuaGuiElement
+--- @return boolean moved
+function dashboard.on_moved(player, player_table, element)
+  local name = element.tags.statsgui_panel
+  local panel = name and player_table.panels and player_table.panels[name]
+  if not panel or panel.window ~= element or element.type ~= "frame" then
+    return false
+  end
+  local location = element.location
+  local own_location = panel.location
+  if own_location and own_location.x == location.x and own_location.y == location.y then
+    return false
+  end
+  local _, _, scale = panel_layout.get_screen_size(player)
+  local frame, size = panel.frame, panel.shown_size
+  local x, y = location.x / scale, location.y / scale
+  if frame.width then
+    x = x + frame.width - size.width
+  end
+  if frame.height then
+    y = y + frame.height - size.height
+  end
+  panel.placement = panel_layout.get_placement(player, x, y, size)
+  panel.moved_tick = game.tick
+  return true
+end
+
+--- Puts panels back at their default place.
+--- @param name string? Name of the group, all groups by default
+function dashboard.reset_position(player_table, name)
+  for panel_name, panel in pairs(player_table.panels or {}) do
+    if not name or panel_name == name then
+      panel.placement = nil
+      panel.moved_tick = nil
+      panel.rank = nil
+      panel.slots = {}
+    end
+  end
 end
 
 return dashboard
