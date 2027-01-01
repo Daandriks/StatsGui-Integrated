@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2027-01-01
+  Major Features:
+    - Every group now has its own panel, which can be moved, shown, hidden and reset without moving the other panels.
+    - Every group now has its own layout, horizontal or vertical.
+  Features:
+    - Quick settings has a list of categories: the dashboard and every group. The list shows which groups are visible.
+    - Added "Reset all layouts". "Reset layout" is now for one group. Neither changes the selected stats or "Lock position".
+  Changes:
+    - In new games and after "Reset all layouts", General is next to the minimap and Electricity is to the left of it. Groups keep their place in existing saves.
+    - "Show group headers" now also works if only one group is visible.
+    - Opening a train only hides the panels that are still at their default place.
+    - The panels do not cover the mod button bar anymore.
+    - The "Layout" setting is now called "Default layout". It is used by every group that does not have its own layout.
+  Bugfixes:
+    - Fixed that the dashboard could be in front of Quick settings.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-31
   Major Features:

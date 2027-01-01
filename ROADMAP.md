@@ -12,10 +12,11 @@ Limited to:
 
 ## Version 1.2.0
 
-Planned, not implemented yet:
+Limited to:
 
-- Each group can be moved independently. In 1.1.0 all groups move together as one dashboard.
+- Each group has its own panel that can be moved, hidden and reset independently. In 1.1.0 all groups moved together as one dashboard.
 - Each group has its own layout, horizontal or vertical.
+- Quick settings has a category for each group.
 
 To be investigated later, not tied to a version:
 
@@ -34,4 +35,4 @@ To be investigated later, not tied to a version:
 | Player | Health, deaths, current planet |
 | Multiplayer | Connected players |
 
-These are ideas only and are not part of version 1.1.0 or 1.2.0. New groups should fit the existing structure, so that they appear in the dashboard and in Quick settings without changes to either.
+These are ideas only and are not part of version 1.1.0 or 1.2.0. New groups should fit the existing structure, so that they get a panel and a category in Quick settings without changes to either.

@@ -96,7 +96,9 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 | `settings.lua` | De instellingen; die van groepen en statistieken volgen uit `groups.lua` |
 | `constants.lua` | Vaste maten, en de tijden voor de netwerkkeuze |
 | `control.lua` | Reageert op gebeurtenissen in het spel; ververst elke seconde |
-| `scripts/dashboard.lua` | Bouwt, plaatst en ververst het dashboard |
+| `scripts/dashboard.lua` | Bouwt en ververst het paneel van elke groep |
+| `scripts/panel-layout.lua` | Berekent de afmeting en de plek van de panelen |
+| `scripts/dashboard-migration.lua` | Zet het dashboard van 1.1.0 om naar losse panelen |
 | `scripts/quick-settings.lua` | De knop in de modbalk en het venster Quick settings |
 | `scripts/electric-network.lua` | Bepaalt welk stroomnetwerk een speler ziet |
 | `scripts/stats.lua` | De waarde van elke statistiek |
@@ -110,9 +112,27 @@ Tekst of screenshots wijzigen gaat via **Edit info**. Daar is geen nieuwe versie
 
 1. Voeg de statistiek of groep toe aan `groups.lua`.
 2. Voeg de berekening toe aan `scripts/stats.lua`.
-3. Voeg de teksten toe aan `locale/en`. Voor een statistiek zijn dat de naam en `statsgui-show-sensor-<naam>`; voor een groep `group-<naam>` en `statsgui-show-group-<naam>`.
+3. Voeg de teksten toe aan `locale/en`:
 
-Het dashboard, Quick settings en de instellingen nemen het daarna vanzelf over.
+| Voor | Onder | Tekst |
+|---|---|---|
+| Statistiek | `[statsgui]` | de naam uit `label` |
+| Statistiek | `[mod-setting-name]` | `statsgui-show-sensor-<naam>` |
+| Groep | `[statsgui]` | `group-<naam>` |
+| Groep | `[mod-setting-name]` | `statsgui-show-group-<naam>` |
+| Groep | `[string-mod-setting]` | `statsgui-layout-<naam>-default`, `-horizontal` en `-vertical` |
+
+Is de naam van een groep langer dan ongeveer 11 tekens, zoals Environment? Geef de groep dan in `groups.lua` een `header_width`, bijvoorbeeld 112. De naam wordt nooit afgekapt, maar zonder deze waarde klopt de berekende breedte niet en kunnen panelen elkaar iets overlappen.
+
+Het paneel, de positie, de layoutinstelling, de categorie in Quick settings en de resetknoppen komen er daarna vanzelf bij.
+
+### Hoe de plaatsing werkt
+
+- Een versleept paneel heeft een `placement`: de afstand tot de dichtstbijzijnde schermranden.
+- Een ander paneel heeft een `slot`: de afstand tot de standaardhoek. Verborgen panelen houden hun slot, zodat ze op dezelfde plek terugkomen.
+- Alleen het paneel dat verandert, zoekt zo nodig een nieuw slot. Andere panelen schuiven nooit mee.
+- Alleen als het scherm of een algemene instelling verandert, krijgen alle niet-versleepte panelen samen een nieuw slot.
+- Is er geen plek meer, dan overlappen panelen zo dat hun greep zichtbaar blijft.
 
 ### Hoe de netwerkkeuze werkt
 
@@ -136,10 +156,10 @@ De getallen staan onderaan in `constants.lua`.
 
 Bij een kleine update (2.1.x) is meestal niets nodig. Start wel de testomgeving en controleer:
 
-- Sluit het dashboard rechts nog aan op het minimappaneel? Zo niet, pas `side_panel_width` in `constants.lua` aan.
+- Sluiten de panelen rechts nog aan op het minimappaneel? Zo niet, pas `side_panel_width` in `constants.lua` aan.
 - Staat het goed in Remote view? Dat regelen `remote_view_top` en `remote_view_border`.
 - Klopt de ruimte voor de FPS/UPS-indicator en de klok? Dat regelen `indicator_margin` en `indicator_line_height`.
-- Blijft een verplaatst dashboard binnen beeld? De maten staan onder "dimensions of the dashboard" in `constants.lua`.
+- Blijft een verplaatst paneel binnen beeld, en blijven de waarden staan bij ver- en ontgrendelen? De maten staan onder "dimensions of the panels" in `constants.lua`.
 - Komen de stroomwaarden overeen met het eigen stroomvenster van Factorio?
 - Zijn alle iconen zichtbaar?
 
