@@ -17,16 +17,37 @@ constants.remote_view_left = 268
 constants.button_bar_height = 56
 constants.button_width = 42
 
--- Unscaled dimensions of the dashboard. The size of a GUI element cannot be read, so it is calculated to keep the
--- dashboard within the screen.
+-- Height of the quickbar with four rows
+constants.quickbar_height = 180
+
+-- Unscaled dimensions of the panels. The size of a GUI element cannot be read, so it is calculated to keep the panels
+-- within the screen and next to each other.
 constants.default_left_top = 64
 constants.handle_size = 8
+-- Space for a handle outside of a panel, at least its real size
+constants.handle_space = 20
+-- Width of the cell with the name of a group in the horizontal layout, unless the group has its own `header_width`
 constants.header_width = 84
+-- Height of a line in the horizontal layout: the cells with the frames around them
+constants.line_height = constants.cell_height + 18
 constants.vertical_width = 322
 constants.vertical_name_width = 140
 constants.vertical_value_width = 110
 -- Width of a value of another mod in the horizontal layout
 constants.external_width = 160
+-- The window of a panel is a multiple of this size, which is a whole number of pixels with every GUI scale of Factorio
+constants.window_step = 20
+-- Part of a panel that stays visible if there is not enough space
+constants.handle_reach = 60
+constants.cascade_step = 20
+
+-- Unscaled dimensions of Quick settings. Every category has the same size, longer categories can be scrolled.
+constants.quick_settings_list_width = 160
+constants.quick_settings_details_width = 260
+constants.quick_settings_height = 376
+-- Size of the window around its contents
+constants.quick_settings_frame_width = 32
+constants.quick_settings_frame_height = 64
 
 -- ELECTRIC NETWORKS, in ticks
 

@@ -1,11 +1,13 @@
 --- Describes every group and statistic, in the order in which they are shown.
---- The mod settings, the dashboard and Quick settings are generated from this list.
+--- The mod settings, the panels and the categories in Quick settings are generated from this list.
 ---
 --- To add a group or a statistic: add it here, add its calculation to `scripts/stats.lua` and its texts to the locale.
+--- See `docs/onderhoud.md` for the list of texts.
 ---
 --- @class StatsGroup
 --- @field name string Used in the setting `statsgui-show-group-<name>` and the locale key `statsgui.group-<name>`
 --- @field enabled boolean Default value of the setting
+--- @field header_width uint? Width of the name in the horizontal layout, for a name longer than about 11 characters
 --- @field external boolean? Whether the stats of other mods are shown in this group
 --- @field electric_network boolean? Whether the stats are about an electric network instead of the player
 --- @field stats StatsGroupStat[]
@@ -16,7 +18,7 @@
 --- @field label string Locale key of the name
 --- @field icon SpritePath
 --- @field alert_icon SpritePath? Replaces the icon while there is something wrong
---- @field width uint Width of the value in the horizontal layout, fixed so that the dashboard keeps its size
+--- @field width uint Width of the value in the horizontal layout, fixed so that the panel keeps its size
 
 --- @type StatsGroup[]
 return {
