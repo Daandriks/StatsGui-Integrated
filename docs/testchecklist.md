@@ -47,6 +47,12 @@ Alle tests zijn gedaan in losse testomgevingen en op kopieën van saves. De test
 - [x] Volledige eigen modlijst (38 mods, met Editor Extensions), ook Remote view en de mapeditor
 - [x] Zonder Space Age
 
+- [x] Elektriciteit, met echte muisacties:
+  - De vijf waarden komen overeen met het native elektriciteitsvenster: normaal net, tekort, platform en leeglopende accu's
+  - Automatische selectie op Nauvis, Vulcanus, Gleba en een ruimteplatform
+  - Een handmatig gekozen netwerk blijft per planeet onthouden, ook na verbergen en na opslaan en laden
+  - De waarden blijven bijwerken na verplaatsen, een andere layout en Reset layout
+
 ### Rekentijd per speler, één keer per seconde
 
 | | 1.1.0 | 1.2.0 |
