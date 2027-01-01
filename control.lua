@@ -63,6 +63,7 @@ script.on_init(function()
   storage.research_progress_samples = {}
   counters.init()
   storage.surface_bounds = {}
+  storage.surface_blocks = {}
   scan.reset()
   for i, player in pairs(game.players) do
     player_data.init(i)
@@ -81,6 +82,7 @@ script.on_configuration_changed(function()
   storage.research_progress_strings = nil
   counters.init()
   storage.surface_bounds = storage.surface_bounds or {}
+  storage.surface_blocks = storage.surface_blocks or {}
   scan.reset()
   for i, player in pairs(game.players) do
     local player_table = storage.players[i]

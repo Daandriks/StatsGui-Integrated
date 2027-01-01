@@ -280,12 +280,9 @@ end
 --- @param task ScanTask
 --- @param surface LuaSurface
 local function start_round(task, surface)
-  local bounds, size = surfaces.get_bounds(surface), constants.scan_block_size
   local blocks = {}
-  for top = math.floor(bounds.top / size) * size, bounds.bottom - 1, size do
-    for left = math.floor(bounds.left / size) * size, bounds.right - 1, size do
-      add_block(task, blocks, left, top, size)
-    end
+  for _, block in ipairs(surfaces.get_blocks(surface)) do
+    add_block(task, blocks, block[1], block[2], constants.scan_block_size)
   end
   task.blocks = blocks
   task.partial = kinds[task.kind].new_result()
@@ -311,7 +308,8 @@ local function read_block(task, force, surface)
   if can_split and task.known[key] == nil then
     -- Searching also takes longer if there are many other entities. Counting stops at the limit
     local crowded = constants.scan_crowded_block
-    local split = surface.count_entities_filtered({ area = { { left, top }, { right, bottom } }, limit = crowded }) >= crowded
+    local area = { { left, top }, { right, bottom } }
+    local split = surface.count_entities_filtered({ area = area, limit = crowded }) >= crowded
     if not split then
       local count = 0
       for _, filter in pairs(filters) do

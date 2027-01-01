@@ -1,3 +1,5 @@
+local constants = require("constants")
+
 --- What several parts of the mod need to know about a surface.
 local surfaces = {}
 
@@ -23,8 +25,44 @@ function surfaces.get_bounds(surface)
   return bounds
 end
 
+--- @class SurfaceBlocks
+--- @field list MapPosition.1[] The left top of every block
+--- @field seen table<string, boolean>
+
+--- @param blocks SurfaceBlocks
+--- @param area BoundingBox
+local function add_to_blocks(blocks, area)
+  local size = constants.scan_block_size
+  local left, top = math.floor(area.left_top.x / size) * size, math.floor(area.left_top.y / size) * size
+  local key = left .. "," .. top
+  if not blocks.seen[key] then
+    blocks.seen[key] = true
+    blocks.list[#blocks.list + 1] = { left, top }
+  end
+end
+
+--- The blocks with at least one generated chunk. A single chunk can be very far away, so the bounds are not suitable to go
+--- through a surface in blocks.
+--- @param surface LuaSurface
+--- @return MapPosition.1[]
+function surfaces.get_blocks(surface)
+  local blocks = storage.surface_blocks[surface.index]
+  if not blocks then
+    blocks = { list = {}, seen = {} }
+    for chunk in surface.get_chunks() do
+      add_to_blocks(blocks, chunk.area)
+    end
+    storage.surface_blocks[surface.index] = blocks
+  end
+  return blocks.list
+end
+
 --- @param e EventData.on_chunk_generated
 function surfaces.on_chunk_generated(e)
+  local blocks = storage.surface_blocks[e.surface.index]
+  if blocks then
+    add_to_blocks(blocks, e.area)
+  end
   local bounds = storage.surface_bounds[e.surface.index]
   if bounds then
     extend_bounds(bounds, e.area)
@@ -33,6 +71,7 @@ end
 
 function surfaces.on_surface_deleted(surface_index)
   storage.surface_bounds[surface_index] = nil
+  storage.surface_blocks[surface_index] = nil
 end
 
 --- @param surface LuaSurface
