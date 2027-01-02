@@ -11,7 +11,7 @@ The texts and choices for the page of this mod on the Factorio Mod Portal.
 | License | MIT |
 | Source URL | https://github.com/Daandriks/StatsGui-Integrated |
 | Homepage | https://github.com/Daandriks/StatsGui-Integrated |
-| Images | The files in `docs/screenshots`, in order. Those are still of 1.2.1, new ones follow before the release of 1.3.0 |
+| Images | The files in `docs/screenshots`, in order |
 
 ## Summary
 
@@ -25,7 +25,7 @@ Everything below this line is the description.
 
 Shows various statistics in movable panels that use Factorio's own interface style.
 
-This is a fork of [Stats GUI](https://mods.factorio.com/mod/StatsGui) by raiguard. The statistics, their calculations and the translations come from the original mod. This fork is maintained separately, so please report problems with it [here](https://github.com/Daandriks/StatsGui-Integrated/issues) and not to raiguard.
+This is a fork of [Stats GUI](https://mods.factorio.com/mod/StatsGui) by raiguard. The original statistics, their calculations and the translations come from that mod. This fork is maintained separately, so please report problems with it [here](https://github.com/Daandriks/StatsGui-Integrated/issues) and not to raiguard.
 
 ## Statistics
 
@@ -146,7 +146,9 @@ This mod never changes Factorio's own FPS/UPS indicator. At the top right, the s
 
 ## Updating from an older version
 
-Every group keeps the layout that it had, and panels that you moved keep their place. The old setting "Position" becomes the default position of every group: `Right` is now `Top right`, and `Left` is now `Left side`. This is done once for each existing save. New games start with the default settings. Make a copy of your save first if you may want to go back.
+**To 1.3.0**: your dashboard stays the same. All new groups and stats are off until you turn them on in Quick settings. Research finished, Evolution and Pollution stay in General, and can also be shown in Research, Defense and Environment.
+
+**From 1.2.0 or older**: every group keeps the layout that it had, and panels that you moved keep their place. The old setting "Position" becomes the default position of every group: `Right` is now `Top right`, and `Left` is now `Left side`. This is done once for each existing save. New games start with the default settings. Make a copy of your save first if you may want to go back.
 
 ## Switching from Stats GUI
 
@@ -166,6 +168,7 @@ Mods that add their own statistics to Stats GUI through its `StatsGui` remote in
 - On a small screen or with a high GUI scale, panels can overlap if there is not enough space. They can still be moved.
 - Not all stats fit on one screen at the same time. Panels can overlap if you turn on almost everything.
 - Counted events, such as rockets per hour, deaths, distance travelled and buildings lost, start at zero in existing saves.
+- The stock of an item is the amount that Factorio reports as available in the logistic network. Items that robots are about to collect are already subtracted, so it can be below zero for a moment. Items in requester chests are not included.
 - Ammunition consumption also includes ammunition that is used in recipes.
 - With several teams, pending construction jobs includes trees and rocks that another team marked.
 - A save that was saved with version 1.3.0 cannot be used with an older version of this mod.
